@@ -547,6 +547,14 @@ export class DashboardDataService {
     await this.adminCall('adminSaveSettings', { docId: 'config', data: params });
   }
 
+  /** Shnell Business offers (own drivers allowed per tier) and the own-fleet commission. */
+  async updateBusinessTiers(data: {
+    business_tiers: { billing_enabled: boolean; currency: string } & Record<'free' | 'pro' | 'elite', { max_drivers: number; price: number }>;
+    own_fleet_commission_rate: number;
+  }): Promise<void> {
+    await this.adminCall('adminSaveSettings', { docId: 'config', data });
+  }
+
   /** Strategic switches (WhatsApp job reach, automatic driver suspensions)
    *  in settings/config — audited like every settings change. */
   async updateStrategicControls(params: {

@@ -31,10 +31,10 @@
         </thead>
         <tbody>
           <ng-container *ngFor="let t of shown; trackBy: trackId">
-            <tr [class.bz-row--open]="expanded === t.orderId">
+            <tr class="bz-rowlink" [class.bz-row--open]="expanded === t.orderId" (click)="openTrip(t, $event)">
               <td class="bz-nowrap">
                 {{ t.createdAtMs | date:'dd/MM HH:mm' }}
-                <div class="bz-mono">{{ t.orderId | slice:0:10 }}<span class="bz-tag tone-muted bz-small" *ngIf="t.viaApi">API</span></div>
+                <div class="bz-mono">{{ t.orderId | slice:0:10 }}<span class="bz-tag tone-ok bz-small" *ngIf="t.viaReturn">Retour −50 %</span></div>
               </td>
               <td>
                 <div class="bz-trunc" [title]="t.pickup">{{ t.pickup || '—' }}</div>
@@ -50,7 +50,9 @@
                 </div>
               </td>
               <td>
-                <span *ngIf="t.driverId">{{ names[t.driverId] }}<span class="bz-tag tone-info bz-small" *ngIf="t.ownFleet">Ma flotte</span></span>
+                <span *ngIf="t.driverId">{{ names[t.driverId] }}<span class="bz-tag tone-info bz-small" *ngIf="t.ownFleet">Ma flotte</span>
+                  <span class="bz-unread" *ngIf="unread[t.dealId]" title="Messages non lus">{{ unread[t.dealId] }}</span>
+                  <div class="bz-stars">{{ stars(t.driverId) }}</div></span>
                 <button class="bz-btn bz-btn--sm" *ngIf="t.driverId && ['assigned', 'in_progress'].includes(t.state)" (click)="callDriver(t)"
                   [disabled]="busy.has(t.orderId)" title="Appeler le chauffeur (téléphone ou WhatsApp)" style="margin-left:6px">
                   <i class="bi bi-telephone-fill"></i> Appeler
@@ -69,6 +71,9 @@
                   <button class="bz-btn bz-btn--sm" (click)="revision(t, 'decline')" [disabled]="busy.has(t.orderId)">Refuser</button>
                 </ng-container>
                 <button class="bz-btn bz-btn--sm" *ngIf="t.state === 'no_driver'" (click)="retry(t)" [disabled]="busy.has(t.orderId)"><i class="bi bi-arrow-clockwise"></i> Relancer</button>
+                <button class="bz-btn bz-btn--sm" (click)="selected = t.orderId" title="Carte, arrêts, discussion">
+                  <i class="bi bi-chat-dots"></i> Détails
+                </button>
                 <button class="bz-btn bz-btn--sm bz-btn--danger" *ngIf="canCancel(t)" (click)="cancel(t)" [disabled]="busy.has(t.orderId)" title="Annuler"><i class="bi bi-x-lg"></i></button>
               </td>
             </tr>
@@ -77,6 +82,8 @@
                 <div class="bz-bids">
                   <div class="bz-bid" *ngFor="let b of t.bids">
                     <span class="bz-bid__who">{{ names[b.driverId] }}</span>
+                    <span class="bz-stars">{{ stars(b.driverId) }}</span>
+                    <span class="bz-dim" *ngIf="cards[b.driverId]?.completedTrips">{{ cards[b.driverId].completedTrips }} trajet(s)</span>
                     <span class="bz-dim" *ngIf="b.vehicleType">{{ b.vehicleType }}</span>
                     <span class="bz-flex"></span>
                     <b>{{ b.amount | number:'1.0-2' }} {{ b.currency }}</b>
@@ -90,4 +97,7 @@
       </table>
     </div>
   </div>
+
+  <app-biz-trip-panel *ngIf="selectedTrip as st" [trip]="st" [stateLabel]="state[st.state].label" [stateTone]="state[st.state].tone"
+    (closed)="selected = null"></app-biz-trip-panel>
 </div>

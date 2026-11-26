@@ -78,6 +78,59 @@
       </div>
     </div>
 
+    <!-- ============ SHNELL BUSINESS OFFERS ============ -->
+    <div class="col-12">
+      <div class="card dashboard-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-briefcase-fill me-2 text-brand"></i>Shnell Business offers</h6>
+          <code class="fs-9 text-muted">settings/config.business_tiers</code>
+        </div>
+        <div class="card-body">
+          <form [formGroup]="tiersForm" (ngSubmit)="saveBusinessTiers()">
+            <div class="d-flex align-items-start gap-3 mb-3">
+              <div class="form-check form-switch m-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="biz_billing" formControlName="billing_enabled" />
+                <label class="form-check-label fs-8 fw-bold" for="biz_billing" [class.text-success]="tiersForm.value.billing_enabled">
+                  {{ tiersForm.value.billing_enabled ? 'OFFERS ON' : 'ALL FREE' }}
+                </label>
+              </div>
+              <div class="fs-8 text-muted">
+                The offers limit how many <b>own drivers</b> a company can have. While this is <b>off</b>, every company is free
+                and gets the largest limit. When on, each company is held to the offer you give it in <b>Account 360</b>
+                (default Gratuite). Nothing is charged automatically: collect the fee, then set the offer.
+                Trips on the Shnell network are never affected.
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-2">
+                <thead><tr class="fs-8 text-muted"><th>Offer</th><th>Own drivers allowed</th><th>Price / month (TND)</th></tr></thead>
+                <tbody>
+                  <tr *ngFor="let t of bizTierRows" [formGroupName]="t.id">
+                    <td><div class="fw-bold">{{ t.label }}</div><div class="fs-9 text-muted">{{ t.hint }}</div></td>
+                    <td style="max-width:160px"><input type="number" min="0" max="2000" step="1" class="form-control form-control-sm" formControlName="max_drivers" /></td>
+                    <td style="max-width:160px"><input type="number" min="0" step="1" class="form-control form-control-sm" formControlName="price" /></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="row g-3 align-items-end">
+              <div class="col-12 col-md-4">
+                <label class="form-label fs-8">Commission on own-fleet trips (%)</label>
+                <input type="number" min="0" max="100" step="0.5" class="form-control form-control-sm" formControlName="own_fleet_commission_pct" />
+                <div class="fs-9 text-muted mt-1">Charged to a company's own driver per trip. 0 = no commission.</div>
+              </div>
+              <div class="col-12 col-md-8 text-end">
+                <button type="submit" class="btn btn-sm btn-saas-primary rounded-pill px-4" [disabled]="savingTiers || tiersForm.invalid || tiersForm.pristine">
+                  <span *ngIf="savingTiers" class="spinner-border spinner-border-sm me-2"></span>
+                  <i *ngIf="!savingTiers" class="bi bi-save me-1"></i>Save offers
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
     <!-- ============ STRATEGIC CONTROLS ============ -->
     <div class="col-12">
       <div class="card dashboard-card">

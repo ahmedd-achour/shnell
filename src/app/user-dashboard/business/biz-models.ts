@@ -4,8 +4,9 @@
  * bizBook in functions/index.js): the browser never prices or writes orders.
  */
 
-export const BIZ_MAX_TRIPS = 100;
-export const BIZ_MAX_STOPS = 50;
+/** Trips waiting for a driver at the same time (functions/lib/business.js). */
+export const BIZ_MAX_TRIPS = 50;
+export const BIZ_MAX_STOPS = 20;
 
 export interface BizStop {
   uid: string;
@@ -38,7 +39,85 @@ export interface BizQuote {
   expiresAtMs: number;
   /** geometry + types this quote was made for (stale when it differs). */
   sig: string;
+  /** Drivers already heading this way, half price (functions/lib/returns.js matchReturns). */
+  returnDeals?: ReturnMatch[];
 }
+
+/** A point of a return trip (lat/lng + label). */
+export interface DealPoint { lat: number; lng: number; label: string; }
+
+/** return_trips/{id}: a driver's way back with free space, sold at -50 %. */
+export interface ReturnOffer {
+  id: string;
+  driverId: string;
+  driverName: string;
+  from: DealPoint;
+  to: DealPoint;
+  routeKm: number;
+  startAtMs: number;
+  expiresAtMs: number;
+  availablePct: number;
+  vehicleType: string;
+  discountPct: number;
+}
+
+/** A return found by a quote on the trip's road, with its server price. */
+export interface ReturnMatch {
+  returnId: string;
+  driverName: string;
+  vehicleType: string;
+  from: DealPoint;
+  to: DealPoint;
+  startAtMs: number;
+  availablePct: number;
+  fullPrice: number;
+  price: number;
+  currency: string;
+  detourKm: number;
+}
+
+/** return_requests/{id} of this account. */
+export interface ReturnRequestRow {
+  id: string;
+  returnId: string;
+  driverId: string;
+  vehicleType: string;
+  pickup: DealPoint;
+  drop: DealPoint;
+  stopCount: number;
+  sharePct: number;
+  price: number;
+  fullPrice: number;
+  currency: string;
+  startAtMs: number;
+  status: 'pending' | 'accepted' | 'declined' | 'expired' | 'canceled' | string;
+  createdAtMs: number;
+  expiresAtMs: number;
+  orderId: string;
+}
+
+/** One stop of a booked trip as the live panel shows it (stops/{id}). */
+export interface LiveStop {
+  id: string;
+  address: string;
+  name: string;
+  phone: string;
+  lat: number | null;
+  lng: number | null;
+  state: string;
+  parcelPrice: number | null;
+}
+
+/** publicProfiles/{uid}: what a customer may see of a driver. */
+export interface DriverCard {
+  name: string;
+  rating: number;
+  ratingCount: number;
+  completedTrips: number;
+  verified: boolean;
+}
+
+export interface ChatMessage { id: string; senderId: string; text: string; at: number; pending: boolean; }
 
 export type BizTripStatus = 'draft' | 'booking' | 'booked' | 'error';
 
@@ -113,8 +192,12 @@ export interface LiveTrip {
   ownFleet: boolean;
   /** Own driver who declined this trip (it is unassigned again). */
   fleetDeclinedBy: string | null;
-  /** Booked through the public API (not this console). */
-  viaApi: boolean;
+  /** A driver's return trip this account asked for (half price). */
+  viaReturn: boolean;
+  pickupLat: number | null;
+  pickupLng: number | null;
+  stopIds: string[];
+  notes: string;
 }
 
 export function rid(): string {

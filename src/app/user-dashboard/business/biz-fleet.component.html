@@ -6,60 +6,23 @@
     </div>
   </div>
 
-  <section class="bz-card" style="margin-bottom:16px">
-    <div class="bz-card__h">
-      <i class="bi bi-briefcase-fill"></i> Votre offre :
-      <span class="bz-tag" [ngClass]="pastDue ? 'tone-bad' : isPro ? 'tone-ok' : 'tone-info'">
-        {{ pastDue ? 'Pro — impayé' : isPro ? 'Pro' : 'Gratuite' }}
-      </span>
-      <span class="bz-flex"></span>
-      <span class="bz-dim">Portefeuille : <b>{{ balance | number:'1.0-2' }} TND</b></span>
-    </div>
-
-    <ng-container *ngIf="!isPro">
-      <p class="bz-dim" style="margin:0 0 10px">
-        Offre gratuite : jusqu’à <b>{{ P.freeDrivers }} chauffeurs</b> dans votre flotte ({{ fleetSize }}/{{ P.freeDrivers }}).
-        <b>Pro : {{ P.proBase }} TND / mois pour {{ P.proIncluded }} chauffeurs</b>, puis {{ P.proPerExtra }} TND par chauffeur supplémentaire et par mois,
-        prélevés automatiquement sur votre portefeuille Shnell.
-      </p>
-      <div class="bz-toolbar__l">
-        <button class="bz-btn bz-btn--primary" (click)="subscribe()" [disabled]="paying">
-          <i class="bi" [ngClass]="paying ? 'bi-hourglass-split' : 'bi-rocket-takeoff-fill'"></i> Passer à Pro — {{ nextPrice }} TND / mois
-        </button>
-        <span class="bz-small bz-dim" *ngIf="freeFull">Limite atteinte : passez à Pro pour inviter d’autres chauffeurs.</span>
-      </div>
-    </ng-container>
-
-    <ng-container *ngIf="isPro">
-      <p class="bz-dim" style="margin:0 0 10px" *ngIf="!pastDue">
-        {{ plan.seats }} chauffeurs payés ({{ fleetSize }} dans votre flotte) — prochain prélèvement :
-        <b>{{ nextPrice }} TND</b> le <b>{{ plan.periodEndMs | date:'dd/MM/yyyy' }}</b>
-        <ng-container *ngIf="!plan.autoRenew"> — <b>renouvellement arrêté</b>, retour à l’offre gratuite à cette date</ng-container>.
-        Un chauffeur ajouté au-delà de {{ plan.seats }} coûte {{ P.proPerExtra }} TND / mois (au prorata jusqu’à la fin du mois en cours).
-      </p>
-      <p style="margin:0 0 10px" *ngIf="pastDue">
-        <b>Solde insuffisant pour {{ nextPrice }} TND.</b> Les trajets confiés à votre flotte sont en pause : rechargez votre portefeuille auprès de Shnell,
-        le prélèvement se fera automatiquement (ou payez maintenant). Sans paiement sous 7 jours, retour à l’offre gratuite.
-      </p>
-      <div class="bz-toolbar__l">
-        <button class="bz-btn bz-btn--primary" *ngIf="pastDue" (click)="subscribe()" [disabled]="paying">
-          <i class="bi bi-credit-card-fill"></i> Payer {{ nextPrice }} TND maintenant
-        </button>
-        <button class="bz-btn bz-btn--sm" *ngIf="!pastDue && plan.autoRenew" (click)="setAutoRenew(false)">Arrêter le renouvellement</button>
-        <button class="bz-btn bz-btn--sm" *ngIf="!pastDue && !plan.autoRenew" (click)="setAutoRenew(true)">Réactiver le renouvellement</button>
-      </div>
-    </ng-container>
-    <p class="bz-small bz-dim" style="margin:10px 0 0">
-      Les trajets confiés au réseau Shnell ne sont jamais facturés par l’abonnement : vous payez le chauffeur au prix du trajet, comme dans l’application.
-    </p>
-  </section>
+  <div class="bz-banner bz-banner--ok" style="margin-bottom:16px" *ngIf="!offer.billing">
+    <i class="bi bi-gift-fill"></i> Gratuit pour le moment : jusqu’à {{ offer.limit }} chauffeurs, aucune commission sur les trajets confiés à vos chauffeurs.
+  </div>
+  <div class="bz-banner" [class.bz-banner--ok]="!full" style="margin-bottom:16px" *ngIf="offer.billing">
+    <i class="bi bi-award-fill"></i>
+    Offre <b>{{ offer.name }}</b>{{ offer.price ? ' (' + offer.price + ' DT / mois)' : '' }} : {{ active.length }} / {{ offer.limit }} chauffeurs.
+    Aucune commission sur les trajets confiés à vos chauffeurs.
+    <span *ngIf="offer.next"> Besoin de plus ? Offre {{ offer.next }} : {{ offer.nextLimit }} chauffeurs, {{ offer.nextPrice }} DT / mois. Contactez Shnell.</span>
+    <span *ngIf="!offer.next"> Pour une flotte plus grande, contactez Shnell.</span>
+  </div>
 
   <div class="bz-two">
     <section class="bz-card">
       <div class="bz-card__h"><i class="bi bi-person-plus-fill"></i> Inviter un chauffeur</div>
       <p class="bz-dim" style="margin:0 0 10px">
         Vos chauffeurs installent l’application <b>Shnell Driver</b> et vérifient leur numéro. Vous les invitez avec ce numéro :
-        ils acceptent dans l’application, puis vous pouvez leur confier vos trajets directement (« Créer des trajets » ou l’API, champ <code>driverId</code>).
+        ils acceptent dans l’application, puis vous pouvez leur confier vos trajets directement (« Créer des trajets », champ « Chauffeur »).
       </p>
       <form class="bz-toolbar__l" (ngSubmit)="invite()">
         <input class="bz-input bz-flex" name="phone" [(ngModel)]="phone" inputmode="tel" dir="ltr" placeholder="+216 20 123 456" style="max-width:280px" />

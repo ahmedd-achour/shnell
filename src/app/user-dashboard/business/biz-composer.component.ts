@@ -5,10 +5,10 @@ import mapboxgl from 'mapbox-gl';
 import {
   MAPBOX_TOKEN, MAPBOX_STYLE_STREET, GeoHit, mapboxForwardGeocode, mapboxReverseGeocode, mapboxGeocodeOne, makePinEl,
 } from '../../shared/mapbox';
-import { toastError, toastSuccess, confirmAction } from '../../shared/swal';
-import { BizService } from './biz.service';
+import { Swal, toastError, toastSuccess, confirmAction } from '../../shared/swal';
+import { BizService, callableError, vehicleImage } from './biz.service';
 import {
-  BIZ_MAX_STOPS, BIZ_MAX_TRIPS, BizStop, BizTrip, geoSig, locatedStops, newStop, newTrip, quoteSig, rid, tripProblem,
+  BIZ_MAX_STOPS, BIZ_MAX_TRIPS, BizStop, BizTrip, ReturnMatch, geoSig, locatedStops, newStop, newTrip, quoteSig, rid, tripProblem,
 } from './biz-models';
 
 type Target = { trip: string; stop: string | null };   // stop null = pickup
@@ -16,7 +16,7 @@ type Target = { trip: string; stop: string | null };   // stop null = pickup
 const TN_BOUNDS: [[number, number], [number, number]] = [[6.9, 29.8], [12.3, 38.0]];
 
 /**
- * Shnell Business — define trips on ONE page each: pickup, up to 50 stops,
+ * Shnell Business — define trips on ONE page each: pickup, up to 20 stops,
  * the vehicle types the dispatcher allows, schedule, notes and who drives
  * (marketplace or own fleet). Prices come from the server (bizQuote) as the
  * trip is edited; booking goes through bizBook.
@@ -369,5 +369,58 @@ export class BizComposerComponent implements OnInit, AfterViewChecked, OnDestroy
     }
   }
 
+  /* ------------------------------ return trips (half price) ------------------------------ */
+
+  /** Returns on this trip's road, from its current quote. */
+  returnsFor(t: BizTrip): ReturnMatch[] {
+    return t.quote && t.quote.sig === quoteSig(t) && !problemIgnoringQuote(t) ? (t.quote.returnDeals || []) : [];
+  }
+
+  img(type: string): string { return vehicleImage(type); }
+
+  /**
+   * Asks the driver of a return for this trip (quoteReturnSeat ->
+   * requestReturnSeat), as the client app's return deal sheet. The driver
+   * answers within 15 minutes; follow it in "Trajets retour".
+   */
+  async askReturn(t: BizTrip, d: ReturnMatch): Promise<void> {
+    const steps: Record<string, string> = {};
+    for (let p = 10; p <= Math.min(100, d.availablePct); p += 10) steps[String(p)] = `${p} %`;
+    steps[String(d.availablePct)] = `${d.availablePct} %`;
+    const res = await Swal.fire({
+      title: 'Place nécessaire dans le camion',
+      text: `${d.driverName || 'Le chauffeur'} rentre ${d.from.label} → ${d.to.label} avec ${d.availablePct} % de place libre.`,
+      input: 'select', inputOptions: steps, inputValue: String(Math.min(50, d.availablePct)),
+      showCancelButton: true, confirmButtonText: 'Calculer le prix', cancelButtonText: 'Retour',
+      customClass: { popup: 'sh-swal' },
+    });
+    if (!res.isConfirmed) return;
+    const located = locatedStops(t);
+    try {
+      const q = await this.biz.quoteReturn(d.returnId,
+        { lat: t.pickupLat!, lng: t.pickupLng!, label: t.pickupAddress.trim() },
+        located.map((s) => ({ lat: s.lat!, lng: s.lng!, label: s.address.trim() })),
+        Number(res.value), t.roadKm);
+      const ok = await confirmAction({
+        title: `${q.price} ${q.currency} au lieu de ${q.fullPrice} ${q.currency}`,
+        text: `Demande envoyée à ${d.driverName || 'ce chauffeur'}, qui a 15 minutes pour répondre. Vous payez ce prix au chauffeur, en espèces.`,
+        confirmText: 'Envoyer la demande',
+      });
+      if (!ok) return;
+      await this.biz.requestReturn(q.quoteId, located.map((s) => ({
+        name: s.name.trim() || undefined, receiverPhone: (s.phone.trim() || s.phone2.trim()) || undefined, description: s.description.trim() || undefined,
+      })), t.notes);
+      toastSuccess('Demande envoyée : suivez-la dans « Trajets retour »');
+    } catch (e: any) {
+      toastError('Demande impossible', callableError(e));
+    }
+  }
+
   trackKey(_: number, x: { key?: string; uid?: string }): string { return (x.key || x.uid)!; }
+}
+
+/** tripProblem without the quote checks (the returns list needs a full, phoned trip). */
+function problemIgnoringQuote(t: BizTrip): string {
+  const p = tripProblem(t);
+  return p === 'Prix à calculer' || p === 'Prix expiré, recalculez' ? '' : p;
 }

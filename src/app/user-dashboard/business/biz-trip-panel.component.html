@@ -1,0 +1,95 @@
+<div class="bp-backdrop" (click)="closed.emit()"></div>
+<aside class="bp" role="dialog" aria-label="Détail du trajet">
+  <header class="bp-head">
+    <div>
+      <div class="bp-title">{{ trip.pickup || 'Trajet' }}</div>
+      <div class="bz-dim">
+        <span class="bz-mono">{{ trip.orderId | slice:0:12 }}</span> · {{ trip.stopCount }} arrêt(s) ·
+        <b>{{ trip.price | number:'1.0-2' }} {{ trip.currency }}</b>
+        <span class="bz-tag tone-ok bz-small" *ngIf="trip.viaReturn">Trajet retour −50 %</span>
+      </div>
+    </div>
+    <span class="bz-flex"></span>
+    <span class="bz-tag" [ngClass]="stateTone">{{ stateLabel }}</span>
+    <button class="bz-icon" (click)="closed.emit()" title="Fermer" aria-label="Fermer"><i class="bi bi-x-lg"></i></button>
+  </header>
+
+  <div class="bp-body">
+    <div class="bz-card bz-card--flush">
+      <div class="bz-map bp-map" #mapEl></div>
+      <div class="bp-live" *ngIf="live">
+        <ng-container *ngIf="driverPos; else noPos">
+          <span class="bp-pulse"></span> Position du chauffeur {{ driverPos.ts ? ago(driverPos.ts) : '' }}
+          <button class="bz-link" (click)="focusDriver()">Centrer</button>
+        </ng-container>
+        <ng-template #noPos><i class="bi bi-geo"></i> Position du chauffeur pas encore reçue</ng-template>
+      </div>
+    </div>
+
+    <!-- Driver -->
+    <div class="bz-card" *ngIf="trip.driverId">
+      <div class="bp-driver">
+        <img class="bp-truck" [src]="truckImg" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
+        <div class="bz-flex">
+          <div class="bp-name">
+            {{ driver?.name || 'Chauffeur' }}
+            <i class="bi bi-patch-check-fill bp-verified" *ngIf="driver?.verified" title="Identité vérifiée"></i>
+            <span class="bz-tag tone-info bz-small" *ngIf="trip.ownFleet">Ma flotte</span>
+          </div>
+          <div class="bz-dim" *ngIf="driver">
+            <i class="bi bi-star-fill bp-star"></i> {{ stars(driver.rating) }}
+            <span *ngIf="driver.ratingCount">({{ driver.ratingCount }} avis)</span>
+            · {{ driver.completedTrips }} trajet(s) réalisés
+          </div>
+        </div>
+      </div>
+      <div class="bp-contact" *ngIf="live">
+        <button class="bz-btn" *ngIf="!phone" (click)="showPhone()" [disabled]="phoneBusy">
+          <i class="bi bi-telephone-fill"></i> {{ phoneBusy ? '…' : 'Numéro du chauffeur' }}
+        </button>
+        <ng-container *ngIf="phone">
+          <span class="bp-phone" dir="ltr">{{ phone }}</span>
+          <a class="bz-btn bz-btn--primary" [href]="'tel:' + phone"><i class="bi bi-telephone-fill"></i> Appeler</a>
+          <a class="bz-btn" [href]="whatsapp" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+        </ng-container>
+      </div>
+      <p class="bz-dim bz-note" *ngIf="live">Appel depuis votre téléphone : l’appel dans l’application est réservé aux applications mobiles.</p>
+    </div>
+
+    <!-- Chat -->
+    <div class="bz-card" *ngIf="trip.dealId">
+      <div class="bz-card__h"><i class="bi bi-chat-dots-fill"></i> Discussion avec le chauffeur</div>
+      <app-biz-chat [dealId]="trip.dealId" [open]="chatOpen"></app-biz-chat>
+    </div>
+
+    <!-- Stops -->
+    <div class="bz-card">
+      <div class="bz-card__h">
+        <span class="bz-dot bz-dot--pick">R</span> Retrait
+      </div>
+      <p class="bp-addr">{{ trip.pickup || '—' }}</p>
+      <p class="bz-dim" *ngIf="trip.notes"><i class="bi bi-sticky"></i> {{ trip.notes }}</p>
+
+      <div class="bz-card__h" style="margin-top:12px">
+        <span class="bz-dot">{{ stops.length }}</span> Arrêts
+        <span class="bz-dim">{{ delivered }}/{{ stops.length }} livré(s)<ng-container *ngIf="codTotal"> · {{ codTotal | number:'1.0-2' }} {{ trip.currency }} à encaisser</ng-container></span>
+      </div>
+      <div class="bz-empty" *ngIf="!stops.length && trip.stopIds.length">Chargement…</div>
+      <ol class="bp-stops">
+        <li *ngFor="let s of stops; let i = index">
+          <span class="bz-dot bz-dot--stop">{{ i + 1 }}</span>
+          <div class="bz-flex">
+            <div class="bp-addr">{{ s.address || '—' }}</div>
+            <div class="bz-dim">
+              <span *ngIf="s.name">{{ s.name }} · </span><span dir="ltr" *ngIf="s.phone">{{ s.phone }}</span>
+              <span *ngIf="s.parcelPrice"> · {{ s.parcelPrice | number:'1.0-2' }} {{ trip.currency }}</span>
+            </div>
+          </div>
+          <span class="bz-tag" [ngClass]="(stopState[s.state] || stopState['pending']).tone">{{ (stopState[s.state] || stopState['pending']).label }}</span>
+        </li>
+      </ol>
+    </div>
+
+    <p class="bz-dim bp-pay"><i class="bi bi-cash-coin"></i> Vous payez le chauffeur au prix du trajet, en espèces. Rien d’autre à payer à Shnell.</p>
+  </div>
+</aside>

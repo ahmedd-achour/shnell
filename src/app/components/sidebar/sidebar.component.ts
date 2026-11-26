@@ -90,7 +90,6 @@ export class SidebarComponent implements OnInit {
             { group: 'People & Fleet', label: 'Driver Verifications', path: 'home-admin', queryParams: { tab: 'verifications' }, icon: 'bi-person-vcard' },
             { group: 'People & Fleet', label: 'Fleet Applications', path: 'home-admin', queryParams: { tab: 'vehicles' }, icon: 'bi-truck' },
             { group: 'People & Fleet', label: 'Business Requests', path: 'home-admin', queryParams: { tab: 'business' }, icon: 'bi-building-add' },
-            { group: 'People & Fleet', label: 'API Access', path: 'home-admin', queryParams: { tab: 'api' }, icon: 'bi-key-fill' },
 
             { group: 'Money & Audit', label: 'Finance & Ledger', path: 'home-admin', queryParams: { tab: 'finance' }, icon: 'bi-bank', badge: 'recharges' },
             { group: 'Money & Audit', label: 'Activity Log', path: 'home-admin', queryParams: { tab: 'activity' }, icon: 'bi-journal-text' },

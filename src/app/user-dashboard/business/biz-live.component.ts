@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Swal, toastError, toastSuccess, confirmAction } from '../../shared/swal';
 import { BizService } from './biz.service';
-import { LiveBid, LiveState, LiveTrip } from './biz-models';
+import { BizTripPanelComponent } from './biz-trip-panel.component';
+import { DriverCard, LiveBid, LiveState, LiveTrip } from './biz-models';
 
 type Filter = 'all' | 'open' | 'offers' | 'assigned' | 'in_progress' | 'delivered' | 'closed';
 
@@ -38,7 +39,7 @@ const CANCEL_REASONS: Record<string, string> = {
 @Component({
   selector: 'app-biz-live',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, BizTripPanelComponent],
   templateUrl: './biz-live.component.html',
   styleUrls: ['./biz.css'],
 })
@@ -53,6 +54,13 @@ export class BizLiveComponent implements OnInit, OnDestroy {
   expanded: string | null = null;
   busy = new Set<string>();
   names: Record<string, string> = {};
+  /** Driver cards (rating, trips) for offers and assigned trips, as the client app shows them. */
+  cards: Record<string, DriverCard> = {};
+  /** Unread chat messages per deal. */
+  unread: Record<string, number> = {};
+  /** Trip open in the side panel. */
+  selected: string | null = null;
+  private chatSubs = new Map<string, () => void>();
   now = Date.now();
   readonly state = STATE;
 
@@ -79,9 +87,11 @@ export class BizLiveComponent implements OnInit, OnDestroy {
           if (id && !(id in this.names)) {
             this.names[id] = '…';
             this.biz.driverName(id).then((n) => (this.names[id] = n));
+            this.biz.driverCard(id).then((c) => (this.cards[id] = c));
           }
         }
       }
+      this.watchChats(trips);
     }));
     this.tick = setInterval(() => (this.now = Date.now()), 1000);
   }
@@ -89,6 +99,28 @@ export class BizLiveComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.stop();
     clearInterval(this.tick);
+    this.chatSubs.forEach((u) => u());
+  }
+
+  /** Unread counters of the live deals' chats (a badge on the row). */
+  private watchChats(trips: LiveTrip[]): void {
+    const live = new Set(trips.filter((t) => t.dealId && ['accepted', 'almost'].includes(t.dealStatus)).map((t) => t.dealId));
+    for (const [id, u] of this.chatSubs) if (!live.has(id)) { u(); this.chatSubs.delete(id); delete this.unread[id]; }
+    for (const id of live) {
+      if (!this.chatSubs.has(id)) this.chatSubs.set(id, this.biz.watchUnread(id, (n) => this.zone.run(() => (this.unread[id] = n))));
+    }
+  }
+
+  get selectedTrip(): LiveTrip | undefined { return this.trips.find((t) => t.orderId === this.selected); }
+
+  openTrip(t: LiveTrip, ev?: Event): void {
+    if (ev && (ev.target as HTMLElement).closest('button, a, input, select')) return;
+    this.selected = t.orderId;
+  }
+
+  stars(id: string): string {
+    const c = this.cards[id];
+    return c && c.rating > 0 ? `★ ${c.rating.toFixed(1)}${c.ratingCount ? ' (' + c.ratingCount + ')' : ''}` : 'Nouveau';
   }
 
   private inFilter(t: LiveTrip, f: Filter): boolean {
@@ -181,7 +213,7 @@ export class BizLiveComponent implements OnInit, OnDestroy {
     this.busy.add(t.orderId);
     try {
       const { phone, name } = await this.biz.driverPhone(t.orderId);
-      const wa = 'https://wa.me/' + phone.replace(/D/g, '');
+      const wa = 'https://wa.me/' + phone.replace(/\D/g, '');
       const esc = (x: string) => x.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
       Swal.fire({
         title: esc(name || this.names[t.driverId!] || 'Chauffeur'),

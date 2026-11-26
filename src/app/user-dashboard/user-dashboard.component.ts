@@ -10,25 +10,27 @@ import { isUserBanned } from '../roleguard';
 import { BizComposerComponent } from './business/biz-composer.component';
 import { BizLiveComponent } from './business/biz-live.component';
 import { BizHistoryComponent } from './business/biz-history.component';
-import { BizApiComponent } from './business/biz-api.component';
+import { BizReturnsComponent } from './business/biz-returns.component';
 import { BizRequestComponent } from './business/biz-request.component';
 import { BizFleetComponent } from './business/biz-fleet.component';
 import { BizService } from './business/biz.service';
 import { BizVideoComponent } from '../shared/biz-video.component';
 
-type View = 'home' | 'jobs' | 'live' | 'fleet' | 'history' | 'api';
-const VIEWS: View[] = ['home', 'jobs', 'live', 'fleet', 'history', 'api'];
+type View = 'home' | 'jobs' | 'live' | 'returns' | 'fleet' | 'history';
+const VIEWS: View[] = ['home', 'jobs', 'live', 'returns', 'fleet', 'history'];
 
 /**
- * Shnell Business (/app): the professional console. Trips are defined and
- * booked in biz-composer (server-priced, same engine as the client app),
- * followed in biz-live, accounted for in biz-history, and the same engine is
- * open to the account's own software through biz-api (public API + webhooks).
+ * Shnell Business (/app): the client app for companies, on the web, free.
+ * Trips are defined and booked in biz-composer (server-priced, same engine
+ * as the client app: up to 20 stops, 50 trips waiting at once), followed in
+ * biz-live (offers, map, chat and the driver's phone), return trips at half
+ * price in biz-returns, own drivers in biz-fleet, accounts in biz-history.
+ * The business pays only the trip, cash to the driver.
  */
 @Component({
   selector: 'app-user-dashboard',
   standalone: true,
-  imports: [CommonModule, BizComposerComponent, BizLiveComponent, BizHistoryComponent, BizApiComponent, BizRequestComponent, BizFleetComponent, BizVideoComponent],
+  imports: [CommonModule, BizComposerComponent, BizLiveComponent, BizHistoryComponent, BizReturnsComponent, BizRequestComponent, BizFleetComponent, BizVideoComponent],
   templateUrl: './user-dashboard.component.html',
   styleUrls: ['./user-dashboard.component.css']
 })

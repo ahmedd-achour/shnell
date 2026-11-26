@@ -26,7 +26,6 @@ import { ExpiredOrdersComponent } from './expired-orders/expired-orders.componen
 import { UpdateStopLocationComponent } from './update-stop-location/update-stop-location.component';
 import { ShnellDashboardComponent } from './shnell-dashboard/shnell-dashboard.component';
 import { UserDashboardComponent } from './user-dashboard/user-dashboard.component';
-import { DevelopersPageComponent } from './user-dashboard/business/api-docs.component';
 // import { PendingApprovalComponent } from './components/pending-approval/pending-approval.component';   // PARTNERS HIDDEN
 
 const routes: Routes = [
@@ -80,7 +79,7 @@ const routes: Routes = [
     { path: 'privacy-policy', component: PrivacyPolicyComponent },
     { path: 'delete-account', component: DeleteAccountComponent },
     { path: 'data-deletion', component: DeleteAccountComponent },
-    { path: 'developers', component: DevelopersPageComponent },
+    { path: 'developers', redirectTo: 'sign-in' },
   ]
 },
 

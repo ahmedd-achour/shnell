@@ -7,19 +7,6 @@ import { Functions, httpsCallable } from '@angular/fire/functions';
 import { confirmAction, toastError, toastSuccess } from '../../shared/swal';
 import { BizService } from './biz.service';
 
-/** Mirrors functions/lib/biz_plan.js. */
-export const BIZ_PLAN = { freeDrivers: 2, proBase: 99, proIncluded: 10, proPerExtra: 10 };
-export const proPrice = (seats: number) =>
-  BIZ_PLAN.proBase + BIZ_PLAN.proPerExtra * Math.max(0, seats - BIZ_PLAN.proIncluded);
-
-interface PlanView {
-  tier: 'free' | 'pro';
-  status: 'active' | 'past_due';
-  seats: number;
-  periodEndMs: number;
-  autoRenew: boolean;
-}
-
 interface LinkRow {
   driverUid: string;
   driverName: string;
@@ -32,7 +19,7 @@ interface LinkRow {
  * Shnell Business → Ma flotte: the account's own drivers. A driver joins
  * only by accepting the invitation in the Shnell Driver app
  * (bizInviteDriver -> fleetLinkRespond); then trips can be handed to them
- * directly from "Créer des trajets" or the API (driverId).
+ * directly from "Créer des trajets". Free, like the whole console.
  */
 @Component({
   selector: 'app-biz-fleet',
@@ -54,17 +41,43 @@ export class BizFleetComponent implements OnInit, OnDestroy {
   removing: string | null = null;
   usage = { trips: 0, drivers: 0 };
   readonly month = new Date().toISOString().slice(0, 7);
-  readonly P = BIZ_PLAN;
-  plan: PlanView = { tier: 'free', status: 'active', seats: BIZ_PLAN.freeDrivers, periodEndMs: 0, autoRenew: true };
-  fleetSize = 0;
-  balance = 0;
-  paying = false;
 
   private unsubs: (() => void)[] = [];
+
+  /**
+   * The company's offer (functions/lib/biz_tiers.js, same rules): while the
+   * admin keeps offers off, everyone is free with the largest limit.
+   */
+  offer = { billing: false, tier: 'free', name: 'Gratuite', limit: 500, price: 0, next: '' as string, nextLimit: 0, nextPrice: 0 };
+
+  private applyOffer(cfg: any, user: any): void {
+    const bt = (cfg && cfg.business_tiers) || {};
+    const DEF: Record<string, [number, number]> = { free: [5, 0], pro: [50, 50], elite: [500, 250] };
+    const num = (v: any, d: number) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : d);
+    const tier = (t: string) => ({ limit: num(bt[t]?.max_drivers, DEF[t][0]), price: num(bt[t]?.price, DEF[t][1]) });
+    const names: Record<string, string> = { free: 'Gratuite', pro: 'Pro', elite: 'Elite' };
+    const billing = bt.billing_enabled === true;
+    const mine = ['pro', 'elite'].includes(user?.bizTier) ? user.bizTier : 'free';
+    if (!billing) {
+      const top = Math.max(tier('free').limit, tier('pro').limit, tier('elite').limit);
+      this.offer = { billing, tier: mine, name: 'Gratuite', limit: top, price: 0, next: '', nextLimit: 0, nextPrice: 0 };
+      return;
+    }
+    const next = mine === 'free' ? 'pro' : mine === 'pro' ? 'elite' : '';
+    this.offer = {
+      billing, tier: mine, name: names[mine], ...tier(mine),
+      next: next ? names[next] : '', nextLimit: next ? tier(next).limit : 0, nextPrice: next ? tier(next).price : 0,
+    };
+  }
+
+  get full(): boolean { return this.active.length >= this.offer.limit; }
 
   ngOnInit(): void {
     const uid = this.auth.currentUser?.uid;
     if (!uid) return;
+    let cfg: any = {}, me: any = {};
+    this.unsubs.push(onSnapshot(doc(this.fs, 'settings', 'config'), (d) => { cfg = d.data() || {}; this.applyOffer(cfg, me); }, () => null));
+    this.unsubs.push(onSnapshot(doc(this.fs, 'users', uid), (d) => { me = d.data() || {}; this.applyOffer(cfg, me); }, () => null));
     this.unsubs.push(onSnapshot(query(collection(this.fs, 'fleet_links'), where('bizUid', '==', uid)), (s) => {
       const before = this.links.filter((l) => l.status === 'active').length;
       this.links = s.docs.map((d) => {
@@ -79,18 +92,6 @@ export class BizFleetComponent implements OnInit, OnDestroy {
       // A driver accepted (or left): the composer's driver list follows.
       if (this.links.filter((l) => l.status === 'active').length !== before) this.biz.reloadFleet();
     }, () => { this.loading = false; }));
-    this.unsubs.push(onSnapshot(doc(this.fs, 'users', uid), (s) => {
-      const m: any = s.data() || {};
-      const p = m.bizPlan || {};
-      this.fleetSize = Array.isArray(m.drivers) ? m.drivers.length : 0;
-      this.plan = p.tier === 'pro'
-        ? { tier: 'pro', status: p.status === 'past_due' ? 'past_due' : 'active', seats: Math.max(BIZ_PLAN.proIncluded, Number(p.seats) || 0),
-            periodEndMs: p.periodEnd?.toMillis?.() || 0, autoRenew: p.autoRenew !== false }
-        : { tier: 'free', status: 'active', seats: BIZ_PLAN.freeDrivers, periodEndMs: 0, autoRenew: true };
-    }, () => null));
-    this.unsubs.push(onSnapshot(doc(this.fs, 'wallets', uid), (s) => {
-      this.balance = Number((s.data() as any)?.balances?.TND) || 0;
-    }, () => null));
     this.unsubs.push(onSnapshot(doc(this.fs, 'business_usage', `${uid}_${this.month}`), (s) => {
       const m: any = s.exists() ? s.data() : {};
       this.usage = { trips: Number(m.ownFleetTrips) || 0, drivers: Array.isArray(m.ownFleetDrivers) ? m.ownFleetDrivers.length : 0 };
@@ -98,51 +99,6 @@ export class BizFleetComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void { this.unsubs.forEach((u) => u()); }
-
-  /** What the next Pro month costs with today's fleet. */
-  get nextPrice(): number { return proPrice(Math.max(BIZ_PLAN.proIncluded, this.fleetSize)); }
-  get isPro(): boolean { return this.plan.tier === 'pro'; }
-  get pastDue(): boolean { return this.isPro && this.plan.status === 'past_due'; }
-  get freeFull(): boolean { return !this.isPro && this.fleetSize >= BIZ_PLAN.freeDrivers; }
-
-  async subscribe(): Promise<void> {
-    const amount = this.nextPrice;
-    const ok = await confirmAction({
-      title: this.pastDue ? `Payer ${amount} TND maintenant ?` : `Passer à Shnell Business Pro (${amount} TND / mois) ?`,
-      text: `${amount} TND seront prélevés sur votre portefeuille Shnell (solde : ${this.balance} TND), puis chaque mois automatiquement.`,
-      confirmText: this.pastDue ? 'Payer' : 'Passer à Pro',
-    });
-    if (!ok) return;
-    this.paying = true;
-    try {
-      const r: any = await httpsCallable(this.fns, 'bizSubscribePro')({});
-      toastSuccess(`Pro actif : ${r.data?.amount} TND payés`);
-    } catch (e: any) {
-      const d = e?.details;
-      toastError('Paiement impossible', d?.reason === 'insufficient_funds'
-        ? `Solde insuffisant (${d.balance} TND pour ${d.required} TND). Rechargez votre portefeuille auprès de Shnell.`
-        : e?.message);
-    } finally {
-      this.paying = false;
-    }
-  }
-
-  async setAutoRenew(on: boolean): Promise<void> {
-    if (!on) {
-      const ok = await confirmAction({
-        title: 'Arrêter le renouvellement ?',
-        text: `Pro reste actif jusqu’au ${new Date(this.plan.periodEndMs).toLocaleDateString('fr-FR')}, puis retour à l’offre gratuite (${BIZ_PLAN.freeDrivers} chauffeurs).`,
-        confirmText: 'Arrêter', danger: true,
-      });
-      if (!ok) return;
-    }
-    try {
-      await httpsCallable(this.fns, 'bizSetAutoRenew')({ autoRenew: on });
-      toastSuccess(on ? 'Renouvellement automatique activé' : 'Renouvellement arrêté');
-    } catch (e: any) {
-      toastError('Action impossible', e?.message);
-    }
-  }
 
   get active(): LinkRow[] { return this.links.filter((l) => l.status === 'active'); }
   get pending(): LinkRow[] { return this.links.filter((l) => l.status === 'pending'); }
@@ -154,8 +110,7 @@ export class BizFleetComponent implements OnInit, OnDestroy {
     try {
       const r: any = await httpsCallable(this.fns, 'bizInviteDriver')({ phone });
       this.phone = '';
-      toastSuccess(`Invitation envoyée${r.data?.driverName ? ' à ' + r.data.driverName : ''}`
-        + (r.data?.extraSeat ? ` — ${r.data.extraSeat} TND à son acceptation (chauffeur supplémentaire)` : ''));
+      toastSuccess(`Invitation envoyée${r.data?.driverName ? ' à ' + r.data.driverName : ''}`);
     } catch (e: any) {
       toastError('Invitation impossible', e?.message);
     } finally {

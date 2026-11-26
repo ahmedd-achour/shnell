@@ -23,21 +23,21 @@
         <button [class.on]="view === 'home'" (click)="setView('home')" title="Vue d'ensemble de votre activité">
           <i class="bi bi-speedometer2"></i> Accueil
         </button>
-        <button [class.on]="view === 'jobs'" (click)="setView('jobs')" title="Définir et réserver jusqu’à 100 trajets (prix calculés par Shnell)">
+        <button [class.on]="view === 'jobs'" (click)="setView('jobs')" title="Jusqu’à 50 trajets à la fois, 20 arrêts chacun (prix calculés par Shnell)">
           <i class="bi bi-plus-square-fill"></i> Créer des trajets
         </button>
         <button [class.on]="view === 'live'" (click)="setView('live')" title="Suivre la recherche, les offres et les chauffeurs de vos trajets">
           <i class="bi bi-broadcast"></i> Trajets en cours
           <span class="ud-nav__badge" *ngIf="ordersOpen">{{ ordersOpen }}</span>
         </button>
+        <button [class.on]="view === 'returns'" (click)="setView('returns')" title="Trajets retour des chauffeurs, à moitié prix">
+          <i class="bi bi-arrow-return-left"></i> Trajets retour
+        </button>
         <button [class.on]="view === 'fleet'" (click)="setView('fleet')" title="Vos propres chauffeurs : invitez-les, puis confiez-leur vos trajets">
           <i class="bi bi-people-fill"></i> Ma flotte
         </button>
         <button [class.on]="view === 'history'" (click)="setView('history')" title="Toutes vos commandes, dépenses, export Excel et relevé">
           <i class="bi bi-clock-history"></i> Historique
-        </button>
-        <button [class.on]="view === 'api'" (click)="setView('api')" title="Clés API, webhooks et documentation">
-          <i class="bi bi-code-slash"></i> API
         </button>
       </nav>
 
@@ -64,7 +64,7 @@
     <app-biz-live *ngIf="view === 'live'"></app-biz-live>
     <app-biz-fleet *ngIf="view === 'fleet'"></app-biz-fleet>
     <app-biz-history *ngIf="view === 'history'"></app-biz-history>
-    <app-biz-api *ngIf="view === 'api'"></app-biz-api>
+    <app-biz-returns *ngIf="view === 'returns'" (openLive)="setView('live')"></app-biz-returns>
 
     <!-- ============ HOME / OVERVIEW ============ -->
     <main class="ud-work ud-work--home" *ngIf="view === 'home'">
@@ -73,7 +73,8 @@
           <span class="sh-eyebrow">Tableau de bord</span>
           <h1 class="ud-title">Bonjour{{ companyName ? ', ' + companyName : '' }}</h1>
           <p class="ud-lede">
-            Réservez jusqu’à 100 trajets à la fois aux prix Shnell, suivez chaque chauffeur en direct, et branchez votre propre logiciel avec l’API.
+            L’application Shnell, pensée pour votre entreprise : jusqu’à 50 trajets à la fois aux prix Shnell, suivi et discussion en direct avec chaque chauffeur, trajets retour à moitié prix.
+            <b>Gratuit</b> : vous payez seulement le trajet, en espèces au chauffeur.
           </p>
         </div>
       </div>
@@ -103,7 +104,7 @@
 
       <div class="ud-lbl" style="margin-top: 28px;">Bien démarrer</div>
       <div class="ud-video">
-        <app-biz-video [compact]="true" title="Shnell Business en 2 minutes : trajets, chauffeurs, flotte et API"></app-biz-video>
+        <app-biz-video [compact]="true" title="Shnell Business en 2 minutes : trajets, chauffeurs et flotte"></app-biz-video>
       </div>
 
       <div class="ud-lbl" style="margin-top: 28px;">Actions rapides</div>
@@ -112,7 +113,7 @@
           <i class="bi bi-plus-square-fill"></i>
           <div>
             <span class="ud-quickcard__t">Créer des trajets</span>
-            <span class="ud-quickcard__d">Retrait, jusqu’à 50 arrêts, véhicules, ma flotte ou le réseau Shnell</span>
+            <span class="ud-quickcard__d">Retrait, jusqu’à 20 arrêts, véhicules, ma flotte ou le réseau Shnell</span>
           </div>
           <i class="bi bi-chevron-right ud-quickcard__go"></i>
         </button>
@@ -120,7 +121,7 @@
           <i class="bi bi-broadcast"></i>
           <div>
             <span class="ud-quickcard__t">Trajets en cours</span>
-            <span class="ud-quickcard__d">Recherche, offres des chauffeurs, annulation, relance</span>
+            <span class="ud-quickcard__d">Offres des chauffeurs, carte en direct, discussion, appel</span>
           </div>
           <i class="bi bi-chevron-right ud-quickcard__go"></i>
         </button>
@@ -132,11 +133,11 @@
           </div>
           <i class="bi bi-chevron-right ud-quickcard__go"></i>
         </button>
-        <button type="button" class="ud-quickcard" (click)="setView('api')">
-          <i class="bi bi-code-slash"></i>
+        <button type="button" class="ud-quickcard" (click)="setView('returns')">
+          <i class="bi bi-arrow-return-left"></i>
           <div>
-            <span class="ud-quickcard__t">API &amp; webhooks</span>
-            <span class="ud-quickcard__d">Créez et suivez vos livraisons depuis votre propre logiciel</span>
+            <span class="ud-quickcard__t">Trajets retour −50 %</span>
+            <span class="ud-quickcard__d">Une place dans un camion qui rentre sur votre route</span>
           </div>
           <i class="bi bi-chevron-right ud-quickcard__go"></i>
         </button>

@@ -1,14 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import {
   Firestore, collection, doc, getDoc, onSnapshot, query, where, orderBy, limit,
-  runTransaction, serverTimestamp, updateDoc, Timestamp,
+  runTransaction, serverTimestamp, updateDoc, Timestamp, addDoc, setDoc, documentId,
 } from '@angular/fire/firestore';
+import { Database, ref as dbRef, onValue } from '@angular/fire/database';
 import { Auth } from '@angular/fire/auth';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { MAPBOX_TOKEN } from '../../shared/mapbox';
 import {
-  BIZ_MAX_TRIPS, BizTrip, FleetDriver, LiveBid, LiveState, LiveTrip, VehicleChoice,
-  geoSig, locatedStops, newTrip, quoteSig,
+  BIZ_MAX_TRIPS, BizTrip, ChatMessage, DealPoint, DriverCard, FleetDriver, LiveBid, LiveState, LiveStop, LiveTrip,
+  ReturnMatch, ReturnOffer, ReturnRequestRow, VehicleChoice, geoSig, locatedStops, newTrip, quoteSig,
 } from './biz-models';
 import { bestOrder, haversineKm, pathCost } from './route-opt';
 
@@ -83,6 +84,13 @@ export function bizErrorText(r: { reason?: string | null; message?: string; code
     case 'stop_phone': return 'Un arrêt n’a pas de téléphone.';
     case 'not_in_fleet': return 'Ce chauffeur n’est pas dans votre flotte.';
     case 'driver_inactive': return 'Ce chauffeur n’est pas actif.';
+    case 'no_space': return 'Il ne reste plus assez de place dans ce camion.';
+    case 'off_route': return 'Ce trajet n’est pas sur la route de ce chauffeur.';
+    case 'too_short': return 'Les trajets retour sont réservés aux longues distances.';
+    case 'gone': return 'Ce trajet retour n’est plus disponible.';
+    case 'already_pending': return 'Vous avez déjà une demande en attente auprès de ce chauffeur.';
+    case 'quote_expired': return 'Ce prix a expiré, recalculez-le.';
+    case 'bad_pct': return 'Choisissez la place nécessaire.';
     default: return r.message || 'Erreur';
   }
 }
@@ -97,6 +105,7 @@ export class BizService {
   private fs = inject(Firestore);
   private fns = inject(Functions);
   private auth = inject(Auth);
+  private rtdb = inject(Database);
 
   drafts: BizTrip[] = [];
   vehicles: VehicleChoice[] = [];
@@ -258,6 +267,7 @@ export class BizService {
           t.quote = {
             quoteId: r.quoteId, distanceKm: r.distanceKm, currency: r.currency, options: r.options || [],
             minPrice: r.minPrice, maxPrice: r.maxPrice, unpriced: r.unpriced || [], expiresAtMs: r.expiresAtMs, sig: quoteSig(t),
+            returnDeals: Array.isArray(r.returnDeals) ? (r.returnDeals as ReturnMatch[]) : [],
           };
         } else {
           t.quote = null;
@@ -342,7 +352,7 @@ export class BizService {
       for (const [k, v] of recent) orders.set(k, v);
       for (const [k, v] of open) orders.set(k, v);
       cb([...orders.values()]
-        .filter((o) => /^(business|api)/.test(String(o.createdVia || '')) || o.dispatchMode === 'multi' || o.chosenDriver)
+        .filter((o) => /^(business|api|return)/.test(String(o.createdVia || '')) || o.dispatchMode === 'multi' || o.chosenDriver)
         .map((o) => this.liveOf(o, searches.get(o.id), bids.filter((b) => b.idOrder === o.id), deals.filter((d) => d.idOrder === o.id)))
         .sort((a, b) => b.createdAtMs - a.createdAtMs));
     };
@@ -405,7 +415,11 @@ export class BizService {
       revision: rev,
       ownFleet: String(o.createdVia || '').endsWith('_fleet'),
       fleetDeclinedBy: !deal && o.fleetDeclined?.driverId ? String(o.fleetDeclined.driverId) : null,
-      viaApi: String(o.createdVia || '').startsWith('api'),
+      viaReturn: String(o.createdVia || '') === 'return',
+      pickupLat: Array.isArray(o.pickUpLocation?.coordinates) ? Number(o.pickUpLocation.coordinates[1]) : null,
+      pickupLng: Array.isArray(o.pickUpLocation?.coordinates) ? Number(o.pickUpLocation.coordinates[0]) : null,
+      stopIds: Array.isArray(o.stops) ? o.stops.map(String) : [],
+      notes: String(o.notes || o.description || ''),
     };
   }
 
@@ -462,6 +476,163 @@ export class BizService {
     await httpsCallable(this.fns, 'respondTripRevision')({ dealId, decision });
   }
 
+  /* ------------------------------ driver, stops, position ------------------------------ */
+
+  /** Driver as the client app shows them on an offer / a trip (publicProfiles). */
+  private cards = new Map<string, Promise<DriverCard>>();
+  driverCard(id: string): Promise<DriverCard> {
+    if (!this.cards.has(id)) {
+      this.cards.set(id, getDoc(doc(this.fs, 'publicProfiles', id)).then((s) => {
+        const d: any = s.exists() ? s.data() : {};
+        return {
+          name: String(d.name || d.displayName || 'Chauffeur'),
+          rating: Number(d.ratingAvg) || 0,
+          ratingCount: Number(d.ratingCount) || 0,
+          completedTrips: Number(d.completedTrips) || 0,
+          verified: d.isVerified === true,
+        };
+      }).catch(() => ({ name: 'Chauffeur', rating: 0, ratingCount: 0, completedTrips: 0, verified: false })));
+    }
+    return this.cards.get(id)!;
+  }
+
+  /** The trip's stops, live (delivered / failed as the driver works). Chunks of 30 (whereIn limit). */
+  watchStops(ids: string[], cb: (stops: LiveStop[]) => void): () => void {
+    const byId = new Map<string, LiveStop>();
+    const emit = () => cb(ids.map((id) => byId.get(id)).filter((x): x is LiveStop => !!x));
+    const subs: (() => void)[] = [];
+    for (let i = 0; i < ids.length; i += 30) {
+      const chunk = ids.slice(i, i + 30);
+      subs.push(onSnapshot(query(collection(this.fs, 'stops'), where(documentId(), 'in', chunk)), (snap) => {
+        snap.forEach((d) => {
+          const m: any = d.data();
+          byId.set(d.id, {
+            id: d.id,
+            address: String(m.destinationName || ''),
+            name: String(m.name || ''),
+            phone: String(m.receiverPhone || m.receiverPhone2 || ''),
+            lat: m.destination?.latitude != null ? Number(m.destination.latitude) : null,
+            lng: m.destination?.longitude != null ? Number(m.destination.longitude) : null,
+            state: String(m.state || m.status || 'pending'),
+            parcelPrice: m.parcelPrice != null ? Number(m.parcelPrice) : null,
+          });
+        });
+        emit();
+      }, (e) => console.warn('[biz] stops', e)));
+    }
+    return () => subs.forEach((u) => u());
+  }
+
+  /**
+   * The driver's live position while the trip runs (RTDB locations/{uid},
+   * readable by the trip's customer through trackers/{driver}/{customer}).
+   */
+  watchDriverPosition(driverId: string, cb: (p: { lat: number; lng: number; ts: number } | null) => void): () => void {
+    return onValue(dbRef(this.rtdb, `locations/${driverId}`), (snap) => {
+      const v: any = snap.val();
+      const c = v?.coordinates;
+      cb(Array.isArray(c) && c.length >= 2 ? { lat: Number(c[1]), lng: Number(c[0]), ts: Number(v.ts) || 0 } : null);
+    }, () => cb(null));
+  }
+
+  /* ------------------------------ chat (chats/{dealId}, same as the apps) ------------------------------ */
+
+  watchMessages(dealId: string, cb: (m: ChatMessage[]) => void): () => void {
+    return onSnapshot(
+      query(collection(this.fs, 'chats', dealId, 'messages'), orderBy('createdAt', 'desc'), limit(200)),
+      { includeMetadataChanges: true },
+      (snap) => cb(snap.docs.map((d) => {
+        const m: any = d.data({ serverTimestamps: 'estimate' });
+        return {
+          id: d.id, senderId: String(m.senderId || ''), text: String(m.text || ''),
+          at: m.createdAt?.toMillis?.() || Date.now(), pending: d.metadata.hasPendingWrites,
+        };
+      }).reverse()),
+      (e) => console.warn('[biz] chat', e),
+    );
+  }
+
+  /** Unread messages for this account on a chat (server-maintained summary). */
+  watchUnread(dealId: string, cb: (n: number) => void): () => void {
+    return onSnapshot(doc(this.fs, 'chats', dealId),
+      (s) => cb(Number((s.data() as any)?.unread?.[this.uid]) || 0), () => cb(0));
+  }
+
+  async sendMessage(dealId: string, text: string): Promise<void> {
+    const t = text.trim();
+    if (!t) return;
+    await addDoc(collection(this.fs, 'chats', dealId, 'messages'), {
+      senderId: this.uid, text: t.slice(0, 1000), createdAt: serverTimestamp(), kind: 'text',
+    });
+  }
+
+  async markRead(dealId: string): Promise<void> {
+    const me = this.uid;
+    if (!me) return;
+    await setDoc(doc(this.fs, 'chats', dealId),
+      { unread: { [me]: 0 }, lastReadAt: { [me]: serverTimestamp() } }, { merge: true }).catch(() => {});
+  }
+
+  /* ------------------------------ return trips (functions/lib/returns.js) ------------------------------ */
+
+  /** Open returns with space left, soonest to expire first (same query as the client app). */
+  watchReturns(cb: (r: ReturnOffer[]) => void): () => void {
+    return onSnapshot(
+      query(collection(this.fs, 'return_trips'), where('status', '==', 'open'),
+        where('expiresAtMs', '>', Date.now()), orderBy('expiresAtMs'), limit(60)),
+      (snap) => cb(snap.docs.map((d) => {
+        const m: any = d.data();
+        const pct = (k: string) => Math.round(Number(m[k]) || 0);
+        return {
+          id: d.id, driverId: String(m.driverId || ''), driverName: String(m.driverName || ''),
+          from: point(m.from), to: point(m.to), routeKm: Number(m.routeKm) || 0,
+          startAtMs: Number(m.startAtMs) || 0, expiresAtMs: Number(m.expiresAtMs) || 0,
+          availablePct: Math.max(0, Math.min(100, pct('freePct') - pct('bookedPct') - pct('heldPct'))),
+          vehicleType: String(m.vehicleType || ''), discountPct: Number(m.discountPct) || 50,
+        };
+      }).filter((r) => r.availablePct > 0 && r.driverId !== this.uid)),
+      (e) => console.warn('[biz] returns', e),
+    );
+  }
+
+  watchMyReturnRequests(cb: (r: ReturnRequestRow[]) => void): () => void {
+    return onSnapshot(
+      query(collection(this.fs, 'return_requests'), where('clientId', '==', this.uid), limit(100)),
+      (snap) => cb(snap.docs.map((d) => {
+        const m: any = d.data();
+        const stops = Array.isArray(m.stops) ? m.stops : [];
+        return {
+          id: d.id, returnId: String(m.returnId || ''), driverId: String(m.driverId || ''), vehicleType: String(m.vehicleType || ''),
+          pickup: point(m.pickup), drop: point(m.drop), stopCount: stops.length || 1, sharePct: Number(m.sharePct) || 0,
+          price: Number(m.price) || 0, fullPrice: Number(m.fullPrice) || 0, currency: String(m.currency || 'TND'),
+          startAtMs: Number(m.startAtMs) || 0, status: String(m.status || ''), createdAtMs: m.createdAt?.toMillis?.() || 0,
+          expiresAtMs: Number(m.expiresAtMs) || 0, orderId: String(m.orderId || ''),
+        };
+      }).sort((a, b) => b.createdAtMs - a.createdAtMs)),
+      (e) => console.warn('[biz] return requests', e),
+    );
+  }
+
+  /** Server price of a share of one return for this trip (quoteReturnSeat). */
+  async quoteReturn(returnId: string, pickup: DealPoint, stops: DealPoint[], sharePct: number, distanceKm?: number | null): Promise<any> {
+    const r = await httpsCallable<any, any>(this.fns, 'quoteReturnSeat')({
+      returnId, pickup, stops, sharePct, ...(distanceKm && distanceKm > 0 ? { distanceKm } : {}),
+    });
+    return r.data;
+  }
+
+  /** Asks the driver (requestReturnSeat). `stops`: who receives at each drop-off, in the quote's order. */
+  async requestReturn(quoteId: string, stops: { name?: string; receiverPhone?: string; description?: string }[], notes: string): Promise<string> {
+    const r = await httpsCallable<any, any>(this.fns, 'requestReturnSeat')({
+      quoteId, stops, ...(notes.trim() ? { notes: notes.trim() } : {}),
+    });
+    return String(r.data?.requestId || '');
+  }
+
+  async cancelReturnRequest(requestId: string): Promise<void> {
+    await httpsCallable(this.fns, 'respondReturnRequest')({ requestId, decision: 'cancel' });
+  }
+
   /** Names of drivers on the board (cached). */
   private names = new Map<string, string>();
   async driverName(id: string): Promise<string> {
@@ -473,6 +644,15 @@ export class BizService {
     this.names.set(id, name);
     return name;
   }
+}
+
+function point(raw: any): DealPoint {
+  return { lat: Number(raw?.lat) || 0, lng: Number(raw?.lng) || 0, label: String(raw?.label || '') };
+}
+
+/** Callable error -> the server's reason, as a French sentence. */
+export function callableError(e: any): string {
+  return bizErrorText({ reason: e?.details?.reason, message: e?.message });
 }
 
 export function vehicleImage(key: string): string {

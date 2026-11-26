@@ -157,7 +157,7 @@
                 <i class="bi bi-check-circle-fill bz-veh__on"></i>
               </button>
             </div>
-            <p class="bz-dim bz-note">Les chauffeurs de chaque type reçoivent la course au prix de leur véhicule ; ils peuvent aussi faire une offre.</p>
+            <p class="bz-dim bz-note">Les chauffeurs de chaque type reçoivent la course au prix de leur véhicule ; ils peuvent aussi faire une offre. Gratuit : vous payez seulement le trajet, en espèces au chauffeur.</p>
           </div>
 
           <div class="bz-card bz-two">
@@ -193,6 +193,18 @@
             <button type="button" class="bz-btn bz-btn--primary" (click)="bookOne(t)" [disabled]="!!problem(t) || booking || t.status === 'booked'">
               <i class="bi bi-send-fill"></i> {{ t.driverId ? 'Envoyer à ' + t.driverName : 'Réserver ce trajet' }}
             </button>
+            <div class="bz-returns" *ngIf="t.status !== 'booked' && !t.driverId && returnsFor(t).length" style="flex-basis:100%">
+              <div class="bz-dim"><i class="bi bi-arrow-return-left"></i> Trajets retour sur votre route, moitié prix :</div>
+              <div class="bz-return" *ngFor="let d of returnsFor(t)">
+                <img [src]="img(d.vehicleType)" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
+                <div class="bz-flex">
+                  <b>{{ d.from.label }} → {{ d.to.label }}</b>
+                  <div class="bz-dim">{{ d.startAtMs | date:'dd/MM HH:mm' }} · {{ d.availablePct }} % libre<span *ngIf="d.driverName"> · {{ d.driverName }}</span></div>
+                </div>
+                <b class="bz-nowrap">{{ d.price }} {{ d.currency }}</b> <s class="bz-dim">{{ d.fullPrice }}</s>
+                <button type="button" class="bz-btn bz-btn--sm bz-btn--primary" (click)="askReturn(t, d)">Demander</button>
+              </div>
+            </div>
           </div>
         </div>
       </fieldset>

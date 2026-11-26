@@ -1,0 +1,144 @@
+<div class="bz">
+  <div class="bz-toolbar">
+    <div class="bz-toolbar__l">
+      <h2>Trajets retour</h2>
+      <span class="bz-count">{{ offers.length }} disponible(s)</span>
+      <span class="bz-tag tone-ok"><i class="bi bi-tag-fill"></i> −50 % sur le prix normal</span>
+    </div>
+    <div class="bz-toolbar__r">
+      <input class="bz-input bz-search" [(ngModel)]="search" placeholder="Ville de départ, d’arrivée, chauffeur…" aria-label="Rechercher un trajet retour">
+    </div>
+  </div>
+
+  <p class="bz-dim" style="margin:-4px 0 14px">
+    Des chauffeurs rentrent à vide ou à moitié vides. Si votre trajet est sur leur route, demandez une place : le serveur calcule le prix
+    de votre trajet comme d’habitude, moitié prix. Le chauffeur accepte ou refuse sous 15 minutes ; accepté, il apparaît dans « Trajets en cours ».
+  </p>
+
+  <!-- My requests -->
+  <section class="bz-card" style="margin-bottom:14px" *ngIf="requests.length">
+    <div class="bz-card__h"><i class="bi bi-inbox-fill"></i> Mes demandes <span class="bz-count" *ngIf="pendingCount">{{ pendingCount }} en attente</span></div>
+    <div class="bz-table-wrap">
+      <table class="bz-table">
+        <thead><tr><th>Envoyée</th><th>Trajet</th><th>Place</th><th>Prix</th><th>État</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let r of requests.slice(0, 20); trackBy: trackId">
+            <td class="bz-nowrap">{{ r.createdAtMs | date:'dd/MM HH:mm' }}</td>
+            <td>
+              <div class="bz-trunc" [title]="r.pickup.label">{{ r.pickup.label || '—' }}</div>
+              <div class="bz-dim bz-trunc">→ {{ r.drop.label }}<span *ngIf="r.stopCount > 1"> ({{ r.stopCount }} arrêts)</span></div>
+            </td>
+            <td>{{ r.sharePct }} %</td>
+            <td class="bz-nowrap"><b>{{ r.price | number:'1.0-2' }}</b> {{ r.currency }} <s class="bz-dim">{{ r.fullPrice | number:'1.0-0' }}</s></td>
+            <td>
+              <span class="bz-tag" [ngClass]="(reqState[r.status] || reqState['expired']).tone">{{ (reqState[r.status] || reqState['expired']).label }}</span>
+              <div class="bz-dim bz-small" *ngIf="r.status === 'pending' && r.expiresAtMs > now">réponse sous {{ left(r.expiresAtMs) }}</div>
+            </td>
+            <td class="bz-actions">
+              <button class="bz-btn bz-btn--sm" *ngIf="r.status === 'accepted'" (click)="openLive.emit()"><i class="bi bi-broadcast"></i> Suivre</button>
+              <button class="bz-btn bz-btn--sm bz-btn--danger" *ngIf="r.status === 'pending'" (click)="cancelRequest(r)">Retirer</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="br-grid">
+    <!-- Offers -->
+    <section class="br-list">
+      <div class="bz-empty" *ngIf="loading"><span class="spinner-border spinner-border-sm"></span> Chargement…</div>
+      <div class="bz-card bz-empty" *ngIf="!loading && !shown.length">
+        Aucun trajet retour pour le moment. Revenez plus tard : les chauffeurs en publient en acceptant de longues courses.
+      </div>
+      <button type="button" class="br-offer" *ngFor="let o of shown; trackBy: trackId" [class.on]="chosen?.id === o.id" (click)="choose(o)">
+        <img [src]="img(o.vehicleType)" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
+        <div class="bz-flex br-offer__main">
+          <div class="br-route"><b>{{ o.from.label || 'Départ' }}</b> <i class="bi bi-arrow-right"></i> <b>{{ o.to.label || 'Arrivée' }}</b></div>
+          <div class="bz-dim">
+            {{ o.startAtMs | date:'dd/MM HH:mm' }} · {{ o.routeKm | number:'1.0-0' }} km · {{ vehicleName(o.vehicleType) }}
+            <span *ngIf="o.driverName"> · {{ o.driverName }}</span>
+          </div>
+        </div>
+        <div class="br-space">
+          <span class="br-space__n">{{ o.availablePct }} %</span>
+          <span class="bz-dim">libre</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- Request form -->
+    <section class="bz-card br-form" *ngIf="chosen as o; else hint">
+      <div class="bz-card__h">
+        <i class="bi bi-arrow-return-left"></i> Demander une place
+        <span class="bz-flex"></span>
+        <button class="bz-icon" (click)="cancelForm()" title="Fermer" aria-label="Fermer"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <p class="bz-dim" style="margin-top:-4px">{{ o.from.label }} → {{ o.to.label }} · départ {{ o.startAtMs | date:'dd/MM HH:mm' }}</p>
+
+      <label class="bz-field">
+        <span><span class="bz-dot bz-dot--pick">R</span> Retrait</span>
+        <div class="bz-addr">
+          <input class="bz-input" [(ngModel)]="pickup.address" (input)="onType(pickup)" placeholder="Adresse de retrait" [class.bz-input--ok]="pickup.lat != null">
+          <ul class="bz-suggest" *ngIf="suggest?.target === pickup && suggest!.items.length">
+            <li *ngFor="let h of suggest!.items" (mousedown)="pick(pickup, h)">{{ h.display_name }}</li>
+          </ul>
+        </div>
+      </label>
+
+      <div class="bz-card__h" style="margin:12px 0 6px">Arrêts <span class="bz-dim">({{ stops.length }}/{{ maxStops }}, dans l’ordre de la route)</span></div>
+      <div class="bz-stops">
+        <div class="bz-stop" *ngFor="let s of stops; let i = index">
+          <div class="bz-stop__row">
+            <span class="bz-dot bz-dot--stop">{{ i + 1 }}</span>
+            <div class="bz-addr bz-grow">
+              <input class="bz-input" [(ngModel)]="s.address" (input)="onType(s)" placeholder="Adresse de livraison" [class.bz-input--ok]="s.lat != null">
+              <ul class="bz-suggest" *ngIf="suggest?.target === s && suggest!.items.length">
+                <li *ngFor="let h of suggest!.items" (mousedown)="pick(s, h)">{{ h.display_name }}</li>
+              </ul>
+            </div>
+            <button type="button" class="bz-icon bz-icon--danger" (click)="removeStop(i)" title="Retirer"><i class="bi bi-x-lg"></i></button>
+          </div>
+          <div class="bz-stop__fields">
+            <input class="bz-input" [(ngModel)]="s.phone" placeholder="Téléphone *" inputmode="tel">
+            <input class="bz-input" [(ngModel)]="s.name" placeholder="Destinataire">
+            <input class="bz-input" [(ngModel)]="s.description" placeholder="Note / colis">
+          </div>
+        </div>
+      </div>
+      <button type="button" class="bz-btn bz-btn--sm" (click)="addStop()" [disabled]="stops.length >= maxStops"><i class="bi bi-plus-lg"></i> Arrêt</button>
+
+      <div class="bz-two" style="margin-top:12px">
+        <label class="bz-field">
+          <span>Place nécessaire dans le camion</span>
+          <select class="bz-input" [(ngModel)]="sharePct" (ngModelChange)="quote = null">
+            <option *ngFor="let p of pctSteps(o)" [ngValue]="p">{{ p }} %</option>
+          </select>
+        </label>
+        <label class="bz-field">
+          <span>Notes pour le chauffeur</span>
+          <input class="bz-input" [(ngModel)]="notes" placeholder="Accès, manutention…">
+        </label>
+      </div>
+
+      <div class="bz-card bz-price" style="margin-top:12px">
+        <div>
+          <div class="bz-dim">Prix serveur{{ quote ? ' · ' + (quote.distanceKm | number:'1.0-1') + ' km' : '' }}</div>
+          <div class="bz-price__v" *ngIf="quote; else needs">
+            {{ quote.price }} <small>{{ quote.currency }}</small> <s class="bz-dim">{{ quote.fullPrice }}</s>
+          </div>
+          <ng-template #needs><div class="bz-price__need">{{ quoting ? 'Calcul…' : (formProblem || 'Calculez le prix') }}</div></ng-template>
+        </div>
+        <button *ngIf="!quote" class="bz-btn" (click)="getQuote()" [disabled]="!!formProblem || quoting"><i class="bi bi-calculator"></i> Calculer le prix</button>
+        <button *ngIf="quote" class="bz-btn bz-btn--primary" (click)="send()" [disabled]="sending"><i class="bi bi-send-fill"></i> Envoyer la demande</button>
+      </div>
+      <p class="bz-dim bz-note">Gratuit : vous payez seulement ce prix au chauffeur, en espèces.</p>
+    </section>
+    <ng-template #hint>
+      <section class="bz-card br-form bz-empty">
+        <i class="bi bi-hand-index-thumb" style="font-size:1.6rem"></i>
+        <p>Choisissez un trajet retour à gauche pour demander une place.</p>
+      </section>
+    </ng-template>
+  </div>
+</div>

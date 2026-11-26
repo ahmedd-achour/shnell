@@ -330,6 +330,15 @@ export class AccountTabComponent implements OnChanges, OnDestroy {
     await this.run(() => this.hub.updateAccount({ userId: this.uid!, business: b }), b ? 'Shnell Business activé' : 'Shnell Business désactivé');
   }
 
+  /** Shnell Business offer (own drivers allowed); only enforced once offers are on in Settings. */
+  get bizTier(): string { return ['pro', 'elite'].includes(this.user?.bizTier) ? this.user.bizTier : 'free'; }
+
+  async setBizTier(t: 'free' | 'pro' | 'elite'): Promise<void> {
+    if (this.bizTier === t) return;
+    const name = t === 'free' ? 'Gratuite' : t === 'pro' ? 'Pro' : 'Elite';
+    await this.run(() => this.hub.updateAccount({ userId: this.uid!, bizTier: t }), `Offre Business : ${name}`);
+  }
+
   async setTier(t: string): Promise<void> {
     if (String(this.user?.accType || '') === t) return;
     await this.run(() => this.hub.updateAccount({ userId: this.uid!, accType: t }), `Palier : ${t.toUpperCase()}`);

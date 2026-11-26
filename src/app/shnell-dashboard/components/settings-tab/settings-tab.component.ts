@@ -35,6 +35,14 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
   configForm!: FormGroup;
   dispatchForm!: FormGroup;
   strategicForm!: FormGroup;
+  /** Shnell Business offers (settings/config.business_tiers + own_fleet_commission_rate). */
+  tiersForm!: FormGroup;
+  savingTiers = false;
+  readonly bizTierRows = [
+    { id: 'free', label: 'Gratuite', hint: 'Default for every company' },
+    { id: 'pro', label: 'Pro', hint: 'Given in Account 360 once paid' },
+    { id: 'elite', label: 'Elite', hint: 'Above: contact Shnell' },
+  ];
   savingStrategic = false;
   reachToday = 0;
   reachLog: any[] = [];
@@ -102,6 +110,26 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
 
   resetReachText(): void {
     this.strategicForm.patchValue({ whatsapp_job_reach_text: DEFAULT_REACH_TEXT });
+  }
+
+  async saveBusinessTiers(): Promise<void> {
+    if (this.tiersForm.invalid) return;
+    this.savingTiers = true;
+    try {
+      const v = this.tiersForm.value;
+      const t = (x: any) => ({ max_drivers: Number(x.max_drivers), price: Number(x.price) });
+      await this.dashboardDataService.updateBusinessTiers({
+        business_tiers: { billing_enabled: !!v.billing_enabled, currency: 'TND', free: t(v.free), pro: t(v.pro), elite: t(v.elite) },
+        own_fleet_commission_rate: Number(v.own_fleet_commission_pct) / 100,
+      });
+      this.tiersForm.markAsPristine();
+      toastSuccess('Shnell Business offers saved');
+    } catch (err) {
+      console.error('Save business tiers error:', err);
+      toastError('Failed to save the offers');
+    } finally {
+      this.savingTiers = false;
+    }
   }
 
   async saveStrategicControls(): Promise<void> {
@@ -200,6 +228,17 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
     });
 
     // Both switches default to OFF: they are used strategically.
+    const tierGroup = (drivers: number, price: number) => this.fb.group({
+      max_drivers: [drivers, [Validators.required, Validators.min(0), Validators.max(2000)]],
+      price: [price, [Validators.required, Validators.min(0), Validators.max(100000)]],
+    });
+    this.tiersForm = this.fb.group({
+      billing_enabled: [false],
+      free: tierGroup(5, 0),
+      pro: tierGroup(50, 50),
+      elite: tierGroup(500, 250),
+      own_fleet_commission_pct: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
+    });
     this.strategicForm = this.fb.group({
       whatsapp_job_reach_enabled: [false],
       whatsapp_job_reach_offline: [true],
@@ -279,6 +318,19 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
             const cs = configDoc.client_services || {};
             this.clientServices = { freight: cs.freight !== false, towing: cs.towing !== false, parcel: cs.parcel !== false };
             // Don't overwrite what the admin is editing on a live update.
+            if (!this.tiersForm.dirty) {
+              const bt = configDoc.business_tiers || {};
+              const tv = (t: string, k: string, d: number) => (bt[t] && Number.isFinite(Number(bt[t][k])) ? Number(bt[t][k]) : d);
+              let ofr = Number(configDoc.own_fleet_commission_rate);
+              if (!Number.isFinite(ofr) || ofr < 0) ofr = 0;
+              this.tiersForm.patchValue({
+                billing_enabled: bt.billing_enabled === true,
+                free: { max_drivers: tv('free', 'max_drivers', 5), price: tv('free', 'price', 0) },
+                pro: { max_drivers: tv('pro', 'max_drivers', 50), price: tv('pro', 'price', 50) },
+                elite: { max_drivers: tv('elite', 'max_drivers', 500), price: tv('elite', 'price', 250) },
+                own_fleet_commission_pct: ofr <= 1 ? Math.round(ofr * 1000) / 10 : ofr,
+              });
+            }
             if (!this.strategicForm.dirty) {
               this.strategicForm.patchValue({
                 whatsapp_job_reach_enabled: configDoc.whatsapp_job_reach_enabled === true,

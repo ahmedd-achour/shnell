@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { Component, NgZone, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import {
@@ -8,16 +8,18 @@ import { Auth, signOut } from '@angular/fire/auth';
 import { Swal } from '../shared/swal';
 import { isUserBanned } from '../roleguard';
 import { BizComposerComponent } from './business/biz-composer.component';
+import { BizWizardComponent } from './business/biz-wizard.component';
 import { BizLiveComponent } from './business/biz-live.component';
 import { BizHistoryComponent } from './business/biz-history.component';
 import { BizReturnsComponent } from './business/biz-returns.component';
 import { BizRequestComponent } from './business/biz-request.component';
 import { BizFleetComponent } from './business/biz-fleet.component';
-import { BizService } from './business/biz.service';
+import { BizService, vehicleImage } from './business/biz.service';
+import { LiveTrip } from './business/biz-models';
 import { BizVideoComponent } from '../shared/biz-video.component';
 
-type View = 'home' | 'jobs' | 'live' | 'returns' | 'fleet' | 'history';
-const VIEWS: View[] = ['home', 'jobs', 'live', 'returns', 'fleet', 'history'];
+type View = 'home' | 'jobs' | 'bulk' | 'live' | 'returns' | 'fleet' | 'history';
+const VIEWS: View[] = ['home', 'jobs', 'bulk', 'live', 'returns', 'fleet', 'history'];
 
 /**
  * Shnell Business (/app): the client app for companies, on the web, free.
@@ -30,7 +32,7 @@ const VIEWS: View[] = ['home', 'jobs', 'live', 'returns', 'fleet', 'history'];
 @Component({
   selector: 'app-user-dashboard',
   standalone: true,
-  imports: [CommonModule, BizComposerComponent, BizLiveComponent, BizHistoryComponent, BizReturnsComponent, BizRequestComponent, BizFleetComponent, BizVideoComponent],
+  imports: [CommonModule, BizComposerComponent, BizWizardComponent, BizLiveComponent, BizHistoryComponent, BizReturnsComponent, BizRequestComponent, BizFleetComponent, BizVideoComponent],
   templateUrl: './user-dashboard.component.html',
   styleUrls: ['./user-dashboard.component.css']
 })
@@ -39,6 +41,30 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
   private auth = inject(Auth);
   private router = inject(Router);
   biz = inject(BizService);
+  private zone = inject(NgZone);
+
+  menuOpen = false;
+  showVideo = false;
+  /** Live trips (open / assigned / in progress), for the dashboard and the menu badge. */
+  activeTrips: LiveTrip[] = [];
+  private liveUnsub?: () => void;
+
+  readonly todayLabel = (() => {
+    const d = new Date();
+    const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    const months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+  })();
+
+  get initial(): string { return ((this.companyName || this.userEmail || 'S').trim()[0] || 'S').toUpperCase(); }
+  get activeCount(): number { return this.activeTrips.length; }
+  get inProgressCount(): number { return this.activeTrips.filter((t) => t.state === 'in_progress').length; }
+
+  stateLabel(s: string): string {
+    return ({ scheduled: 'Programmé', searching: 'Recherche', offers: 'Offres reçues', no_driver: 'Sans chauffeur', assigned: 'Chauffeur en route', in_progress: 'En livraison' } as Record<string, string>)[s] || s;
+  }
+
+  truckImg(type?: string): string { return vehicleImage(type || ''); }
 
   // ---- real-time ban wall ----
   banned = false;
@@ -84,6 +110,11 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
 
     await this.biz.init();
     this.loadOverview();
+    if (this.biz.enabled === true) {
+      this.liveUnsub = this.biz.watchLive((trips) => this.zone.run(() => {
+        this.activeTrips = trips.filter((t) => ['scheduled', 'searching', 'offers', 'no_driver', 'assigned', 'in_progress'].includes(t.state));
+      }));
+    }
   }
 
   /** Server-truth counts for the home view. */
@@ -114,6 +145,7 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.banUnsub?.();
+    this.liveUnsub?.();
   }
 
   /** Immediate, refresh-free lockout: raise the ban wall, then sign out. */
@@ -153,6 +185,8 @@ export class UserDashboardComponent implements OnInit, OnDestroy {
 
   setView(v: View): void {
     this.view = v;
+    this.menuOpen = false;
+    window.scrollTo({ top: 0 });
     this.router.navigate([], { queryParams: { view: v === 'home' ? null : v }, replaceUrl: true });
     if (v === 'home') this.loadOverview();
   }

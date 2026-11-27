@@ -36,7 +36,7 @@ export class BizFleetComponent implements OnInit, OnDestroy {
 
   links: LinkRow[] = [];
   loading = true;
-  phone = '';
+  driverIdInput = '';
   busy = false;
   removing: string | null = null;
   usage = { trips: 0, drivers: 0 };
@@ -104,13 +104,14 @@ export class BizFleetComponent implements OnInit, OnDestroy {
   get pending(): LinkRow[] { return this.links.filter((l) => l.status === 'pending'); }
 
   async invite(): Promise<void> {
-    const phone = this.phone.trim();
-    if (!phone || this.busy) return;
+    // Pasted IDs often carry spaces or quotes around them.
+    const driverId = this.driverIdInput.replace(/[\s"'`]/g, '');
+    if (!driverId || this.busy) return;
     this.busy = true;
     try {
-      const r: any = await httpsCallable(this.fns, 'bizInviteDriver')({ phone });
-      this.phone = '';
-      toastSuccess(`Invitation envoyée${r.data?.driverName ? ' à ' + r.data.driverName : ''}`);
+      const r: any = await httpsCallable(this.fns, 'bizInviteDriver')({ driverId });
+      this.driverIdInput = '';
+      toastSuccess(`Invitation envoyée${r.data?.driverName ? ' à ' + r.data.driverName : ''} : il accepte dans Shnell Driver`);
     } catch (e: any) {
       toastError('Invitation impossible', e?.message);
     } finally {

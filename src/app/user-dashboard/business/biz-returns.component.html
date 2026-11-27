@@ -10,10 +10,7 @@
     </div>
   </div>
 
-  <p class="bz-dim" style="margin:-4px 0 14px">
-    Des chauffeurs rentrent à vide ou à moitié vides. Si votre trajet est sur leur route, demandez une place : le serveur calcule le prix
-    de votre trajet comme d’habitude, moitié prix. Le chauffeur accepte ou refuse sous 15 minutes ; accepté, il apparaît dans « Trajets en cours ».
-  </p>
+  <p class="bz-intro">Des camions rentrent à vide sur votre route : réservez une place à moitié prix. Le chauffeur répond sous 15 minutes.</p>
 
   <!-- My requests -->
   <section class="bz-card" style="margin-bottom:14px" *ngIf="requests.length">
@@ -49,7 +46,8 @@
     <section class="br-list">
       <div class="bz-empty" *ngIf="loading"><span class="spinner-border spinner-border-sm"></span> Chargement…</div>
       <div class="bz-card bz-empty" *ngIf="!loading && !shown.length">
-        Aucun trajet retour pour le moment. Revenez plus tard : les chauffeurs en publient en acceptant de longues courses.
+        <b style="color:var(--sh-ink-900)">Aucun trajet retour pour le moment</b>
+        Les chauffeurs en publient en acceptant de longues courses. Revenez plus tard.
       </div>
       <button type="button" class="br-offer" *ngFor="let o of shown; trackBy: trackId" [class.on]="chosen?.id === o.id" (click)="choose(o)">
         <img [src]="img(o.vehicleType)" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
@@ -137,7 +135,7 @@
     <ng-template #hint>
       <section class="bz-card br-form bz-empty">
         <i class="bi bi-hand-index-thumb" style="font-size:1.6rem"></i>
-        <p>Choisissez un trajet retour à gauche pour demander une place.</p>
+        <p style="margin:0">Choisissez un trajet retour pour demander une place.</p>
       </section>
     </ng-template>
   </div>

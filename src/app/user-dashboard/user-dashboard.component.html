@@ -1,4 +1,4 @@
-<div class="ud" [class.ud--locked]="banned">
+<div class="ud" [class.ud--locked]="banned" [class.ud--app]="biz.enabled === true" [class.ud--menu]="menuOpen">
 
   <!-- ============ BAN WALL — immediate, refresh-free lockout ============ -->
   <div class="ud-banwall" *ngIf="banned" role="alertdialog" aria-modal="true">
@@ -12,136 +12,175 @@
     </div>
   </div>
 
-  <header class="ud-top">
-    <div class="ud-top__in">
-      <div class="ud-brand">
+  <!-- ============ NOT A BUSINESS ACCOUNT YET: simple bar + request ============ -->
+  <ng-container *ngIf="biz.enabled === false">
+    <header class="ud-bar">
+      <span class="ud-logo"><i class="bi bi-box-seam-fill"></i> Shnell <span class="ud-logo__tag">Business</span></span>
+      <span class="ud-flex"></span>
+      <span class="ud-bar__mail">{{ userEmail }}</span>
+      <button class="ud-iconbtn" (click)="signOut()" title="Se déconnecter" aria-label="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
+    </header>
+    <div class="ud-page">
+      <app-biz-request (activated)="onActivated()"></app-biz-request>
+    </div>
+  </ng-container>
+
+  <!-- ============ CONSOLE ============ -->
+  <ng-container *ngIf="biz.enabled === true">
+    <!-- Mobile bar -->
+    <header class="ud-mbar">
+      <button class="ud-iconbtn" (click)="menuOpen = !menuOpen" aria-label="Menu"><i class="bi" [ngClass]="menuOpen ? 'bi-x-lg' : 'bi-list'"></i></button>
+      <span class="ud-logo"><i class="bi bi-box-seam-fill"></i> Shnell <span class="ud-logo__tag">Business</span></span>
+      <span class="ud-flex"></span>
+      <button class="ud-new ud-new--sm" (click)="setView('jobs')"><i class="bi bi-plus-lg"></i></button>
+    </header>
+    <div class="ud-scrim" *ngIf="menuOpen" (click)="menuOpen = false"></div>
+
+    <aside class="ud-side" aria-label="Navigation">
+      <div class="ud-side__brand">
         <span class="ud-logo"><i class="bi bi-box-seam-fill"></i> Shnell</span>
         <span class="ud-logo__tag">Business</span>
       </div>
 
-      <nav class="ud-nav" *ngIf="biz.enabled === true">
-        <button [class.on]="view === 'home'" (click)="setView('home')" title="Vue d'ensemble de votre activité">
-          <i class="bi bi-speedometer2"></i> Accueil
+      <button class="ud-new" [class.on]="view === 'jobs'" (click)="setView('jobs')">
+        <i class="bi bi-plus-lg"></i> Nouveau trajet
+      </button>
+
+      <nav class="ud-menu">
+        <span class="ud-menu__group">Activité</span>
+        <button [class.on]="view === 'home'" (click)="setView('home')"><i class="bi bi-grid-1x2"></i><span>Tableau de bord</span></button>
+        <button [class.on]="view === 'bulk'" (click)="setView('bulk')"><i class="bi bi-file-earmark-spreadsheet"></i><span>Plusieurs trajets</span></button>
+        <button [class.on]="view === 'live'" (click)="setView('live')">
+          <i class="bi bi-broadcast"></i><span>Trajets en cours</span>
+          <span class="ud-menu__badge" *ngIf="activeCount">{{ activeCount }}</span>
         </button>
-        <button [class.on]="view === 'jobs'" (click)="setView('jobs')" title="Jusqu’à 50 trajets à la fois, 20 arrêts chacun (prix calculés par Shnell)">
-          <i class="bi bi-plus-square-fill"></i> Créer des trajets
+        <button [class.on]="view === 'returns'" (click)="setView('returns')">
+          <i class="bi bi-arrow-return-left"></i><span>Trajets retour</span>
+          <span class="ud-menu__pill">−50 %</span>
         </button>
-        <button [class.on]="view === 'live'" (click)="setView('live')" title="Suivre la recherche, les offres et les chauffeurs de vos trajets">
-          <i class="bi bi-broadcast"></i> Trajets en cours
-          <span class="ud-nav__badge" *ngIf="ordersOpen">{{ ordersOpen }}</span>
-        </button>
-        <button [class.on]="view === 'returns'" (click)="setView('returns')" title="Trajets retour des chauffeurs, à moitié prix">
-          <i class="bi bi-arrow-return-left"></i> Trajets retour
-        </button>
-        <button [class.on]="view === 'fleet'" (click)="setView('fleet')" title="Vos propres chauffeurs : invitez-les, puis confiez-leur vos trajets">
-          <i class="bi bi-people-fill"></i> Ma flotte
-        </button>
-        <button [class.on]="view === 'history'" (click)="setView('history')" title="Toutes vos commandes, dépenses, export Excel et relevé">
-          <i class="bi bi-clock-history"></i> Historique
-        </button>
+
+        <span class="ud-menu__group">Gestion</span>
+        <button [class.on]="view === 'fleet'" (click)="setView('fleet')"><i class="bi bi-people"></i><span>Ma flotte</span></button>
+        <button [class.on]="view === 'history'" (click)="setView('history')"><i class="bi bi-receipt"></i><span>Historique &amp; relevés</span></button>
       </nav>
 
-      <span class="ud-flex"></span>
-
-      <span class="ud-verified" *ngIf="biz.enabled === true" title="Shnell Business activé">
-        <i class="bi bi-patch-check-fill"></i> Business
-      </span>
-      <span class="ud-user" [title]="userEmail">{{ userEmail }}</span>
-      <button class="ud-btn ud-btn--ghost" (click)="signOut()" title="Se déconnecter">
-        <i class="bi bi-box-arrow-right"></i>
-      </button>
-    </div>
-  </header>
-
-  <!-- Not a business account yet: only the access request. -->
-  <div class="ud-shell ud-shell--wide" *ngIf="biz.enabled === false">
-    <app-biz-request (activated)="onActivated()"></app-biz-request>
-  </div>
-
-  <div class="ud-shell ud-shell--wide" *ngIf="biz.enabled === true">
-
-    <app-biz-composer *ngIf="view === 'jobs'" (openLive)="setView('live')"></app-biz-composer>
-    <app-biz-live *ngIf="view === 'live'"></app-biz-live>
-    <app-biz-fleet *ngIf="view === 'fleet'"></app-biz-fleet>
-    <app-biz-history *ngIf="view === 'history'"></app-biz-history>
-    <app-biz-returns *ngIf="view === 'returns'" (openLive)="setView('live')"></app-biz-returns>
-
-    <!-- ============ HOME / OVERVIEW ============ -->
-    <main class="ud-work ud-work--home" *ngIf="view === 'home'">
-      <div class="ud-workhead ud-workhead--editorial">
-        <div class="ud-workhead__main">
-          <span class="sh-eyebrow">Tableau de bord</span>
-          <h1 class="ud-title">Bonjour{{ companyName ? ', ' + companyName : '' }}</h1>
-          <p class="ud-lede">
-            L’application Shnell, pensée pour votre entreprise : jusqu’à 50 trajets à la fois aux prix Shnell, suivi et discussion en direct avec chaque chauffeur, trajets retour à moitié prix.
-            <b>Gratuit</b> : vous payez seulement le trajet, en espèces au chauffeur.
-          </p>
+      <div class="ud-side__foot">
+        <div class="ud-free">
+          <i class="bi bi-gift"></i>
+          <div><b>Gratuit</b><span>Vous payez le trajet, en espèces au chauffeur.</span></div>
+        </div>
+        <div class="ud-me">
+          <span class="ud-me__av">{{ initial }}</span>
+          <div class="ud-me__txt">
+            <b>{{ companyName || 'Mon entreprise' }}</b>
+            <span [title]="userEmail">{{ userEmail }}</span>
+          </div>
+          <button class="ud-iconbtn" (click)="signOut()" title="Se déconnecter" aria-label="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
         </div>
       </div>
+    </aside>
 
-      <div class="ud-kpis ud-kpis--home">
-        <div class="ud-kpi">
-          <i class="bi bi-send-check-fill ud-kpi__i"></i>
-          <span class="ud-kpi__n">{{ loadingOverview ? '—' : ordersTotal }}</span>
-          <span class="ud-kpi__l">Commandes au total</span>
-        </div>
-        <div class="ud-kpi ud-kpi--ok">
-          <i class="bi bi-calendar-week-fill ud-kpi__i"></i>
-          <span class="ud-kpi__n">{{ loadingOverview ? '—' : ordersThisWeek }}</span>
-          <span class="ud-kpi__l">Cette semaine</span>
-        </div>
-        <div class="ud-kpi ud-kpi--amber">
-          <i class="bi bi-broadcast ud-kpi__i"></i>
-          <span class="ud-kpi__n">{{ loadingOverview ? '—' : ordersOpen }}</span>
-          <span class="ud-kpi__l">En attente d’un chauffeur</span>
-        </div>
-        <div class="ud-kpi">
-          <i class="bi bi-truck ud-kpi__i"></i>
-          <span class="ud-kpi__n">{{ biz.fleet.length }}</span>
-          <span class="ud-kpi__l">Chauffeurs de ma flotte</span>
-        </div>
-      </div>
+    <main class="ud-main">
+      <app-biz-wizard *ngIf="view === 'jobs'" (openLive)="setView('live')" (openBulk)="setView('bulk')"></app-biz-wizard>
+      <app-biz-composer *ngIf="view === 'bulk'" (openLive)="setView('live')"></app-biz-composer>
+      <app-biz-live *ngIf="view === 'live'"></app-biz-live>
+      <app-biz-fleet *ngIf="view === 'fleet'"></app-biz-fleet>
+      <app-biz-history *ngIf="view === 'history'"></app-biz-history>
+      <app-biz-returns *ngIf="view === 'returns'" (openLive)="setView('live')"></app-biz-returns>
 
-      <div class="ud-lbl" style="margin-top: 28px;">Bien démarrer</div>
-      <div class="ud-video">
-        <app-biz-video [compact]="true" title="Shnell Business en 2 minutes : trajets, chauffeurs et flotte"></app-biz-video>
-      </div>
+      <!-- ============ DASHBOARD ============ -->
+      <div class="ud-page" *ngIf="view === 'home'">
+        <header class="ud-head">
+          <div>
+            <h1>Bonjour{{ companyName ? ', ' + companyName : '' }}</h1>
+            <p>{{ todayLabel }} · voici l’activité de vos livraisons.</p>
+          </div>
+          <div class="ud-head__actions">
+            <button class="ud-btn" (click)="setView('returns')"><i class="bi bi-arrow-return-left"></i> Trajets retour</button>
+            <button class="ud-btn ud-btn--primary" (click)="setView('jobs')"><i class="bi bi-plus-lg"></i> Nouveau trajet</button>
+          </div>
+        </header>
 
-      <div class="ud-lbl" style="margin-top: 28px;">Actions rapides</div>
-      <div class="ud-quickactions">
-        <button type="button" class="ud-quickcard" (click)="setView('jobs')">
-          <i class="bi bi-plus-square-fill"></i>
-          <div>
-            <span class="ud-quickcard__t">Créer des trajets</span>
-            <span class="ud-quickcard__d">Retrait, jusqu’à 20 arrêts, véhicules, ma flotte ou le réseau Shnell</span>
-          </div>
-          <i class="bi bi-chevron-right ud-quickcard__go"></i>
-        </button>
-        <button type="button" class="ud-quickcard" (click)="setView('live')">
-          <i class="bi bi-broadcast"></i>
-          <div>
-            <span class="ud-quickcard__t">Trajets en cours</span>
-            <span class="ud-quickcard__d">Offres des chauffeurs, carte en direct, discussion, appel</span>
-          </div>
-          <i class="bi bi-chevron-right ud-quickcard__go"></i>
-        </button>
-        <button type="button" class="ud-quickcard" (click)="setView('history')">
-          <i class="bi bi-clock-history"></i>
-          <div>
-            <span class="ud-quickcard__t">Historique &amp; relevés</span>
-            <span class="ud-quickcard__d">Dépenses par mois, export Excel, relevé PDF pour la comptabilité</span>
-          </div>
-          <i class="bi bi-chevron-right ud-quickcard__go"></i>
-        </button>
-        <button type="button" class="ud-quickcard" (click)="setView('returns')">
-          <i class="bi bi-arrow-return-left"></i>
-          <div>
-            <span class="ud-quickcard__t">Trajets retour −50 %</span>
-            <span class="ud-quickcard__d">Une place dans un camion qui rentre sur votre route</span>
-          </div>
-          <i class="bi bi-chevron-right ud-quickcard__go"></i>
-        </button>
+        <section class="ud-stats">
+          <button class="ud-stat" (click)="setView('live')">
+            <span class="ud-stat__ic ic-amber"><i class="bi bi-hourglass-split"></i></span>
+            <span class="ud-stat__l">En attente d’un chauffeur</span>
+            <span class="ud-stat__n">{{ loadingOverview ? '—' : ordersOpen }}</span>
+          </button>
+          <button class="ud-stat" (click)="setView('live')">
+            <span class="ud-stat__ic ic-blue"><i class="bi bi-truck"></i></span>
+            <span class="ud-stat__l">En livraison</span>
+            <span class="ud-stat__n">{{ inProgressCount }}</span>
+          </button>
+          <button class="ud-stat" (click)="setView('history')">
+            <span class="ud-stat__ic ic-green"><i class="bi bi-calendar-check"></i></span>
+            <span class="ud-stat__l">Commandes cette semaine</span>
+            <span class="ud-stat__n">{{ loadingOverview ? '—' : ordersThisWeek }}</span>
+          </button>
+          <button class="ud-stat" (click)="setView('history')">
+            <span class="ud-stat__ic ic-ink"><i class="bi bi-box-seam"></i></span>
+            <span class="ud-stat__l">Commandes au total</span>
+            <span class="ud-stat__n">{{ loadingOverview ? '—' : ordersTotal }}</span>
+          </button>
+        </section>
+
+        <div class="ud-cols">
+          <section class="ud-panel">
+            <header class="ud-panel__h">
+              <h2>Trajets en cours</h2>
+              <button class="ud-link" (click)="setView('live')">Tout voir <i class="bi bi-arrow-right"></i></button>
+            </header>
+            <div class="ud-empty" *ngIf="!activeTrips.length">
+              <span class="ud-empty__ic"><i class="bi bi-truck"></i></span>
+              <b>Aucun trajet en cours</b>
+              <span>Créez un trajet : les chauffeurs proches reçoivent la course au prix calculé par Shnell.</span>
+              <button class="ud-btn ud-btn--primary" (click)="setView('jobs')"><i class="bi bi-plus-lg"></i> Nouveau trajet</button>
+            </div>
+            <ul class="ud-trips" *ngIf="activeTrips.length">
+              <li *ngFor="let t of activeTrips.slice(0, 6)" (click)="setView('live')">
+                <img [src]="truckImg(t.types[0])" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
+                <div class="ud-trips__main">
+                  <b>{{ t.pickup || 'Trajet' }}</b>
+                  <span>{{ t.stopCount }} arrêt(s) · {{ t.createdAtMs | date:'dd/MM HH:mm' }}</span>
+                </div>
+                <span class="ud-state" [ngClass]="'st-' + t.state">{{ stateLabel(t.state) }}</span>
+                <b class="ud-trips__price">{{ t.price | number:'1.0-2' }} {{ t.currency }}</b>
+              </li>
+            </ul>
+          </section>
+
+          <aside class="ud-aside">
+            <section class="ud-panel">
+              <header class="ud-panel__h"><h2>Comment ça marche</h2></header>
+              <ol class="ud-steps">
+                <li><span>1</span><div><b>Créez vos trajets</b>Retrait, jusqu’à 20 arrêts, type de véhicule. Shnell calcule le prix.</div></li>
+                <li><span>2</span><div><b>Un chauffeur accepte</b>Suivez-le sur la carte, discutez avec lui, appelez-le.</div></li>
+                <li><span>3</span><div><b>Payez à la livraison</b>Le prix du trajet, en espèces au chauffeur. Rien d’autre.</div></li>
+              </ol>
+            </section>
+            <section class="ud-panel ud-panel--tight">
+              <button class="ud-row" (click)="setView('fleet')">
+                <span class="ud-stat__ic ic-ink"><i class="bi bi-people"></i></span>
+                <div><b>Ma flotte</b><span>{{ biz.fleet.length }} chauffeur(s) · 0 % de commission</span></div>
+                <i class="bi bi-chevron-right"></i>
+              </button>
+              <button class="ud-row" (click)="setView('returns')">
+                <span class="ud-stat__ic ic-green"><i class="bi bi-arrow-return-left"></i></span>
+                <div><b>Trajets retour</b><span>Une place dans un camion qui rentre, moitié prix</span></div>
+                <i class="bi bi-chevron-right"></i>
+              </button>
+              <button class="ud-row" (click)="showVideo = !showVideo">
+                <span class="ud-stat__ic ic-amber"><i class="bi bi-play-fill"></i></span>
+                <div><b>Vidéo de présentation</b><span>Shnell Business en 2 minutes</span></div>
+                <i class="bi" [ngClass]="showVideo ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+              </button>
+              <div class="ud-video" *ngIf="showVideo">
+                <app-biz-video [compact]="true" title="Shnell Business en 2 minutes"></app-biz-video>
+              </div>
+            </section>
+          </aside>
+        </div>
       </div>
     </main>
-  </div>
+  </ng-container>
 </div>

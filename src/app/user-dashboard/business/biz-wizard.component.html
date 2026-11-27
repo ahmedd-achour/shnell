@@ -1,0 +1,195 @@
+<div class="wz">
+  <!-- Header + steps -->
+  <header class="wz-head">
+    <div>
+      <h1>Nouveau trajet</h1>
+      <p>Votre itinéraire, vos véhicules, le prix calculé par Shnell.</p>
+    </div>
+    <span class="wz-head__acts">
+    <button class="wz-ghost" *ngIf="trip.pickupLat != null || trip.stops.length" (click)="reset()" title="Effacer ce brouillon">
+      <i class="bi bi-arrow-counterclockwise"></i> Recommencer
+    </button>
+    <button class="wz-ghost" (click)="openBulk.emit()" title="Préparer plusieurs trajets d’un coup, depuis Excel">
+      <i class="bi bi-file-earmark-spreadsheet"></i> Plusieurs trajets (Excel)
+    </button>
+    </span>
+  </header>
+
+  <ol class="wz-steps" aria-label="Étapes">
+    <li *ngFor="let s of steps" [class.on]="step === s.n" [class.done]="step > s.n">
+      <button type="button" (click)="go(s.n)" [disabled]="s.n > step && !canNext">
+        <span class="wz-steps__n"><i class="bi bi-check-lg" *ngIf="step > s.n"></i><ng-container *ngIf="step <= s.n">{{ s.n }}</ng-container></span>
+        <span class="wz-steps__l">{{ s.label }}</span>
+      </button>
+    </li>
+  </ol>
+
+  <div class="wz-body">
+    <!-- ============ LEFT: the step ============ -->
+    <section class="wz-panel">
+
+      <!-- ---------- 1. Itinéraire ---------- -->
+      <ng-container *ngIf="step === 1">
+        <h2 class="wz-q">Où allons-nous ?</h2>
+
+        <div class="wz-search" *ngIf="target.kind !== 'add' || trip.stops.length < maxStops">
+          <label class="wz-search__l" for="wz-q">{{ searchLabel }}</label>
+          <div class="wz-search__box" [class.pick]="target.kind === 'pickup'">
+            <i class="bi" [ngClass]="target.kind === 'pickup' ? 'bi-geo-alt-fill' : 'bi-flag-fill'"></i>
+            <input #searchEl id="wz-q" [(ngModel)]="query" (input)="onType()" [placeholder]="searchPlaceholder" autocomplete="off" (keydown.enter)="$event.preventDefault(); enter()">
+            <span class="spinner-border spinner-border-sm" *ngIf="searching"></span>
+            <button type="button" class="wz-x" *ngIf="target.kind === 'stop'" (click)="setTarget({ kind: 'add' })" title="Annuler"><i class="bi bi-x-lg"></i></button>
+          </div>
+          <ul class="wz-hits" *ngIf="hits.length">
+            <li *ngFor="let h of hits" (mousedown)="choose(h)"><i class="bi bi-geo-alt"></i><span>{{ h.display_name }}</span></li>
+          </ul>
+        </div>
+
+        <!-- The route -->
+        <div class="wz-route" *ngIf="pickupSet || trip.stops.length">
+          <div class="wz-point" *ngIf="pickupSet" [class.editing]="target.kind === 'pickup'">
+            <span class="wz-dot wz-dot--pick">R</span>
+            <div class="wz-point__main">
+              <span class="wz-point__k">Prise en charge</span>
+              <span class="wz-point__a">{{ trip.pickupAddress }}</span>
+            </div>
+            <button type="button" class="wz-ic" (click)="setTarget({ kind: 'pickup' })" title="Modifier"><i class="bi bi-pencil"></i></button>
+          </div>
+
+          <div class="wz-point wz-point--stop" *ngFor="let s of trip.stops; let i = index; let last = last; trackBy: trackStop"
+               [class.editing]="target.kind === 'stop' && $any(target).index === i">
+            <span class="wz-dot">{{ i + 1 }}</span>
+            <div class="wz-point__main">
+              <span class="wz-point__k">Livraison {{ trip.stops.length > 1 ? i + 1 : '' }}</span>
+              <span class="wz-point__a">{{ s.address }}</span>
+              <div class="wz-point__f">
+                <input class="wz-in" [(ngModel)]="s.phone" placeholder="Téléphone du destinataire *" inputmode="tel" dir="ltr" [class.bad]="!s.phone.trim() && !s.phone2.trim()">
+                <input class="wz-in" [(ngModel)]="s.name" placeholder="Nom (facultatif)">
+                <input class="wz-in" type="number" min="0" [(ngModel)]="s.parcelPrice" placeholder="À encaisser (DT)">
+              </div>
+            </div>
+            <div class="wz-point__acts">
+              <button type="button" class="wz-ic" (click)="setTarget({ kind: 'stop', index: i })" title="Modifier l’adresse"><i class="bi bi-pencil"></i></button>
+              <button type="button" class="wz-ic" (click)="move(i, -1)" [disabled]="i === 0" title="Monter"><i class="bi bi-arrow-up"></i></button>
+              <button type="button" class="wz-ic" (click)="move(i, 1)" [disabled]="last" title="Descendre"><i class="bi bi-arrow-down"></i></button>
+              <button type="button" class="wz-ic wz-ic--bad" (click)="removeStop(i)" title="Supprimer"><i class="bi bi-trash3"></i></button>
+            </div>
+          </div>
+
+          <button type="button" class="wz-add" *ngIf="pickupSet && trip.stops.length && trip.stops.length < maxStops && target.kind !== 'add'"
+                  (click)="setTarget({ kind: 'add' })">
+            <i class="bi bi-plus-lg"></i> Ajouter un arrêt <span>{{ trip.stops.length }}/{{ maxStops }}</span>
+          </button>
+          <p class="wz-hint" *ngIf="pickupSet && trip.stops.length && target.kind === 'add' && trip.stops.length < maxStops">
+            <i class="bi bi-info-circle"></i> Cherchez une autre adresse pour ajouter un arrêt ({{ trip.stops.length }}/{{ maxStops }}), ou continuez.
+          </p>
+        </div>
+
+        <div class="wz-meta" *ngIf="trip.stops.length">
+          <span><i class="bi bi-signpost-split"></i> {{ trip.roadKm != null ? (trip.roadKm | number:'1.0-1') + ' km' : 'calcul…' }}</span>
+          <span *ngIf="trip.stops.length > 1">
+            <ng-container *ngIf="!trip.keepOrder">
+              <i class="bi bi-magic"></i> Ordre optimisé<ng-container *ngIf="trip.savedKm"> (−{{ trip.savedKm | number:'1.0-1' }} km)</ng-container>
+            </ng-container>
+            <button type="button" class="wz-link" *ngIf="trip.keepOrder" (click)="optimise()"><i class="bi bi-magic"></i> Optimiser l’ordre</button>
+          </span>
+        </div>
+      </ng-container>
+
+      <!-- ---------- 2. Véhicules ---------- -->
+      <ng-container *ngIf="step === 2">
+        <h2 class="wz-q">Quels véhicules ?</h2>
+        <p class="wz-hint" style="margin:-8px 0 14px"><i class="bi bi-info-circle"></i>
+          Prix Shnell pour cet itinéraire. Choisissez un ou plusieurs types : la course est proposée aux chauffeurs de chacun, à son prix.</p>
+        <div class="wz-loading" *ngIf="quoting"><span class="spinner-border spinner-border-sm"></span> Calcul des prix pour {{ trip.roadKm != null ? (trip.roadKm | number:'1.0-1') + ' km' : 'cet itinéraire' }}…</div>
+
+        <div class="wz-vgrid" *ngIf="!quoting && trip.quote as q">
+          <button type="button" *ngFor="let o of q.options" class="wz-vcard" [class.on]="kept.has(o.type)" (click)="toggleKeep(o.type)">
+            <i class="bi wz-vcard__ck" [ngClass]="kept.has(o.type) ? 'bi-check-circle-fill' : 'bi-circle'"></i>
+            <img [src]="img(o.type)" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
+            <b class="wz-vcard__n">{{ o.name }}</b>
+            <span class="wz-vcard__w">{{ weight(o.maxWeightKg) || '&nbsp;' }}</span>
+            <span class="wz-vcard__p">{{ o.price }} <small>{{ q.currency }}</small></span>
+          </button>
+        </div>
+        <div class="wz-loading" *ngIf="!quoting && !trip.quote">
+          {{ trip.error || 'Prix indisponible.' }} <button type="button" class="wz-link" (click)="price()">Réessayer</button>
+        </div>
+
+        <div class="wz-returns" *ngIf="!quoting && returnDeals.length">
+          <h3 class="wz-sub"><i class="bi bi-arrow-return-left"></i> Trajets retour sur votre route, moitié prix</h3>
+          <div class="wz-ret" *ngFor="let d of returnDeals">
+            <img [src]="img(d.vehicleType)" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
+            <div class="wz-ret__main">
+              <b>{{ d.from.label }} → {{ d.to.label }}</b>
+              <span>{{ d.startAtMs | date:'dd/MM HH:mm' }} · {{ d.availablePct }} % libre<ng-container *ngIf="d.driverName"> · {{ d.driverName }}</ng-container></span>
+            </div>
+            <b class="wz-nowrap">{{ d.price }} {{ d.currency }}</b>
+            <button type="button" class="wz-btn wz-btn--sm" (click)="askReturn(d)">Demander</button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- ---------- 3. Confirmer ---------- -->
+      <ng-container *ngIf="step === 3">
+        <h2 class="wz-q">Confirmer</h2>
+
+        <h3 class="wz-sub" style="margin-top:0 !important">Quand ?</h3>
+        <div class="wz-seg">
+          <button type="button" [class.on]="when === 'now'" (click)="when = 'now'; trip.scheduleAt = ''"><i class="bi bi-lightning-charge"></i> Maintenant</button>
+          <button type="button" [class.on]="when === 'later'" (click)="when = 'later'"><i class="bi bi-calendar-event"></i> Programmer</button>
+        </div>
+        <input *ngIf="when === 'later'" class="wz-in wz-date" type="datetime-local" [(ngModel)]="trip.scheduleAt">
+
+        <h3 class="wz-sub">Qui livre ?</h3>
+        <div class="wz-seg">
+          <button type="button" [class.on]="driverMode === 'network'" (click)="setDriverMode('network')"><i class="bi bi-broadcast"></i> Réseau Shnell</button>
+          <button type="button" [class.on]="driverMode === 'fleet'" (click)="setDriverMode('fleet')" [disabled]="!biz.fleet.length"
+                  [title]="biz.fleet.length ? '' : 'Ajoutez d’abord des chauffeurs dans Ma flotte'"><i class="bi bi-people"></i> Ma flotte</button>
+        </div>
+        <select *ngIf="driverMode === 'fleet'" class="wz-in" [ngModel]="trip.driverId" (ngModelChange)="pickDriver($event)">
+          <option value="">Choisir un chauffeur…</option>
+          <option *ngFor="let d of biz.fleet" [value]="d.id">{{ d.name }}</option>
+        </select>
+
+        <h3 class="wz-sub">Note pour le chauffeur <span class="wz-opt">facultatif</span></h3>
+        <textarea class="wz-in wz-area" rows="3" [(ngModel)]="note" placeholder="Accès, horaires, manutention, référence…"></textarea>
+
+        <div class="wz-recap">
+          <div><span>Itinéraire</span><b>{{ trip.stops.length }} arrêt(s) · {{ trip.roadKm != null ? (trip.roadKm | number:'1.0-1') + ' km' : '—' }}</b></div>
+          <div><span>Véhicules</span><b>{{ keptNames }}</b></div>
+          <div><span>Paiement</span><b>En espèces au chauffeur</b></div>
+        </div>
+      </ng-container>
+    </section>
+
+    <!-- ============ RIGHT: map + summary ============ -->
+    <aside class="wz-side">
+      <div class="wz-map" #mapEl></div>
+      <div class="wz-sum" *ngIf="step > 1">
+        <div class="wz-sum__row"><span>Itinéraire</span><b>{{ trip.stops.length }} arrêt(s) · {{ trip.roadKm != null ? (trip.roadKm | number:'1.0-1') + ' km' : '—' }}</b></div>
+        <div class="wz-sum__row" *ngIf="keptOptions.length"><span>Véhicules</span><b>{{ keptNames }}</b></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Footer actions -->
+  <footer class="wz-foot">
+    <button type="button" class="wz-btn" *ngIf="step > 1" (click)="back()"><i class="bi bi-arrow-left"></i> Retour</button>
+    <span class="wz-foot__msg" *ngIf="step === 1 && routeProblem">{{ routeProblem }}</span>
+    <span class="wz-foot__msg" *ngIf="step === 2 && vehicleProblem && !quoting">{{ vehicleProblem }}</span>
+    <span class="wz-foot__msg" *ngIf="step === 3 && confirmProblem">{{ confirmProblem }}</span>
+    <span class="wz-foot__price" *ngIf="step >= 2 && trip.quote && !quoting && keptOptions.length">
+      <span>Prix du trajet</span><b>{{ priceRange }} {{ trip.quote.currency }}</b>
+      <small>payé en espèces au chauffeur</small>
+    </span>
+    <span class="wz-flex"></span>
+    <button type="button" class="wz-btn wz-btn--primary" *ngIf="step < 3" (click)="next()" [disabled]="!canNext">
+      Suivant <i class="bi bi-arrow-right"></i>
+    </button>
+    <button type="button" class="wz-btn wz-btn--primary" *ngIf="step === 3" (click)="book()" [disabled]="!trip.quote || quoting || booking || !!confirmProblem">
+      <span class="spinner-border spinner-border-sm" *ngIf="booking"></span>
+      <i class="bi bi-send-fill" *ngIf="!booking"></i> {{ trip.driverId ? 'Envoyer à ' + trip.driverName : 'Réserver le trajet' }}
+    </button>
+  </footer>
+</div>

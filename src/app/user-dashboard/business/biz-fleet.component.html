@@ -21,12 +21,13 @@
     <section class="bz-card">
       <div class="bz-card__h"><i class="bi bi-person-plus-fill"></i> Inviter un chauffeur</div>
       <p class="bz-dim" style="margin:0 0 10px">
-        Vos chauffeurs installent l’application <b>Shnell Driver</b> et vérifient leur numéro. Vous les invitez avec ce numéro :
-        ils acceptent dans l’application, puis vous pouvez leur confier vos trajets directement (« Créer des trajets », champ « Chauffeur »).
+        Le chauffeur ouvre <b>Shnell Driver &gt; Paramètres</b>, copie son <b>ID</b> et vous l’envoie. Collez-le ici :
+        il accepte l’invitation dans l’application, puis vous pouvez lui confier vos trajets (« Nouveau trajet » &gt; Qui livre ? &gt; Ma flotte).
       </p>
       <form class="bz-toolbar__l" (ngSubmit)="invite()">
-        <input class="bz-input bz-flex" name="phone" [(ngModel)]="phone" inputmode="tel" dir="ltr" placeholder="+216 20 123 456" style="max-width:280px" />
-        <button class="bz-btn bz-btn--primary" type="submit" [disabled]="busy || !phone.trim()">
+        <input class="bz-input bz-flex bz-mono-in" name="driverId" [(ngModel)]="driverIdInput" dir="ltr" autocomplete="off" spellcheck="false"
+               placeholder="ID du chauffeur, ex. 7fK2pQ9xLm…" style="max-width:360px" />
+        <button class="bz-btn bz-btn--primary" type="submit" [disabled]="busy || !driverIdInput.trim()">
           <i class="bi" [ngClass]="busy ? 'bi-hourglass-split' : 'bi-send-fill'"></i> Inviter
         </button>
       </form>
@@ -43,7 +44,10 @@
 
   <section class="bz-card" style="margin-top:16px">
     <div class="bz-empty" *ngIf="loading">Chargement…</div>
-    <div class="bz-empty" *ngIf="!loading && !links.length">Aucun chauffeur pour l’instant. Invitez le premier avec son numéro.</div>
+    <div class="bz-empty" *ngIf="!loading && !links.length">
+      <b style="color:var(--sh-ink-900)">Aucun chauffeur dans votre flotte</b>
+      <span>Invitez vos chauffeurs avec leur numéro : ils acceptent dans Shnell Driver.</span>
+    </div>
     <div class="bz-table-wrap" *ngIf="links.length">
       <table class="bz-table">
         <thead><tr><th>Chauffeur</th><th>Téléphone</th><th>État</th><th></th></tr></thead>

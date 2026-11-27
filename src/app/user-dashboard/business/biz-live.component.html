@@ -22,7 +22,10 @@
 
   <div class="bz-card bz-card--flush">
     <div class="bz-empty" *ngIf="loading"><span class="spinner-border spinner-border-sm"></span> Chargement…</div>
-    <div class="bz-empty" *ngIf="!loading && !shown.length">Aucun trajet ici.</div>
+    <div class="bz-empty" *ngIf="!loading && !shown.length">
+      <b style="color:var(--sh-ink-900)">Aucun trajet dans cette liste</b>
+      <span>Vos trajets apparaissent ici dès leur réservation : recherche, offres, chauffeur, livraison.</span>
+    </div>
 
     <div class="bz-table-wrap" *ngIf="shown.length">
       <table class="bz-table">

@@ -103,7 +103,7 @@ export class UsersTabComponent implements OnInit {
     }
   }
 
-  async updateAccType(user: ShnellUser, newType: 'pro' | 'standard' | string): Promise<void> {
+  async updateAccType(user: ShnellUser, newType: 'pro' | 'eco'): Promise<void> {
     const userId = user.uid || user.id;
     if (!userId) return;
     if (user.accType === newType) return;

@@ -1417,3 +1417,23 @@ body.no-scroll { overflow: hidden; }
 }
 .map-driver-popup__btn:hover { background: var(--sh-amber-500); border-color: var(--sh-amber-500); }
 
+
+/* ---- Live map: driver status on the pin (ring + dim when offline) ---- */
+.pin-status .mbx-truck__core { border-width: 2.5px; }
+.pin-on_trip .mbx-truck__core   { border-color: var(--sh-info, #257de0); }
+.pin-available .mbx-truck__core { border-color: var(--sh-success); }
+.pin-stale .mbx-truck__core     { border-color: var(--sh-warning); }
+.pin-offline .mbx-truck__core   { border-color: var(--sh-ink-400); }
+.pin-offline, .pin-stale { opacity: 0.6; }
+.pin-offline img { filter: grayscale(1); }
+.pin-on_trip .mbx-truck__pulse { background: rgba(37, 125, 224, 0.25); }
+
+.map-driver-popup__head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.map-driver-popup__avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--sh-amber-100); color: var(--sh-amber-900); font-weight: 800; }
+.map-driver-popup__head .bi-patch-check-fill { color: var(--sh-success); }
+.map-driver-popup__trip { font-size: 0.75rem; padding: 4px 8px; border-radius: var(--sh-r-sm); background: var(--sh-card-2); margin-bottom: 6px; }
+.map-driver-popup__veh-list { list-style: none; padding: 0; margin: 0 0 4px; font-size: 0.76rem; }
+.map-driver-popup__veh-list li { display: flex; align-items: center; gap: 6px; padding: 2px 0; text-transform: capitalize; }
+.map-driver-popup__veh-list em { color: var(--sh-ink-400); text-transform: none; }
+.map-driver-popup__veh-list .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sh-warning); flex: none; }
+.map-driver-popup__veh-list .dot.ok { background: var(--sh-success); }

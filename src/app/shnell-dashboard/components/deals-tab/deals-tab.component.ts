@@ -2,6 +2,7 @@ import { Component, Input, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Orders, Deals, Commission, ShnellUser, Bid, CallLog, Vehicle } from '../../models/dashboard.models';
+import { AdminHubService, DispatchCandidate } from '../../services/admin-hub.service';
 import { DashboardDataService } from '../../services/dashboard-data.service';
 import { confirmAction, toastSuccess, toastError } from '../../../shared/swal';
 import { vehicleImage, onVehicleImgError } from '../../../shared/vehicle-assets';
@@ -19,7 +20,7 @@ export class DealsTabComponent implements OnInit {
   @Input() commissions: Commission[] = [];
   @Input() users: ShnellUser[] = [];
 
-  statusFilter: 'all' | 'accepted' | 'almost' | 'terminated' | 'pending' = 'all';
+  statusFilter: 'all' | 'accepted' | 'almost' | 'terminated' | 'pending' | 'canceled' | 'expired' = 'all';
   searchQuery: string = '';
   processingDeleteId: string | null = null;
   @Input() bids: Bid[] = [];
@@ -38,9 +39,11 @@ export class DealsTabComponent implements OnInit {
   toggleExpand(orderId: string): void {
     if (this.expandedOrderId === orderId) {
       this.expandedOrderId = null;
-    } else {
-      this.expandedOrderId = orderId;
+      return;
     }
+    this.expandedOrderId = orderId;
+    const o = this.orders.find(x => x.id === orderId);
+    if (o && this.canAssign(o) && !this.candidates[orderId]) this.loadCandidates(o);
   }
 
   getOrderBids(orderId: string): Bid[] {
@@ -48,41 +51,65 @@ export class DealsTabComponent implements OnInit {
   }
 
   getOrderCallLogs(orderId: string): CallLog[] {
-    return this.callLogs.filter(c => c.dealId === orderId || (c.participants && c.participants.length > 0)); 
-    // Wait, let's just filter by dealId if it exists, otherwise it's hard. 
-    // Actually, orderId is often stored as dealId.
+    // Calls carry the deal (or order) id; never list unrelated calls.
+    const dealId = this.getDealForOrder(orderId)?.id;
+    return this.callLogs.filter(c => !!c.dealId && (c.dealId === orderId || c.dealId === dealId));
   }
 
-  getEligibleDrivers(order: Orders): ShnellUser[] {
-    // Return drivers whose vehicle matches order.vehicleType
-    const matchingVehicles = this.vehicles.filter(v => v.type === order.vehicleType && v.isAdminApproved);
-    const driverIds = matchingVehicles.map(v => v.idDriver);
-    return this.users.filter(u => u.role === 'driver' && driverIds.includes(u.uid || u.id || ''));
+  /** Server-ranked drivers near the pickup (adminDispatchCandidates): the
+   *  same list as Unmatched Orders, loaded when a row is opened. */
+  candidates: Record<string, DispatchCandidate[] | 'loading' | 'error'> = {};
+
+  async loadCandidates(order: Orders): Promise<void> {
+    if (!order.id || this.candidates[order.id] === 'loading') return;
+    this.candidates[order.id] = 'loading';
+    try {
+      const res = await this.hub.dispatchCandidates({ orderId: order.id, limit: 15 });
+      this.candidates[order.id] = res.candidates;
+    } catch (e) {
+      console.error(e);
+      this.candidates[order.id] = 'error';
+    }
+  }
+
+  candidateList(orderId: string): DispatchCandidate[] {
+    const c = this.candidates[orderId];
+    return Array.isArray(c) ? c : [];
+  }
+
+  /** A live deal means re-assigning (the current driver is taken off). */
+  canAssign(o: Orders): boolean {
+    const st = String(this.getDealForOrder(o.id)?.status || '').toLowerCase();
+    return (o as any).status !== 'canceled' && st !== 'almost' && st !== 'terminated';
   }
 
   async assignDriver(order: Orders, driverId: string): Promise<void> {
     if (!order.id) return;
+    const live = String(this.getDealForOrder(order.id)?.status || '').toLowerCase() === 'accepted';
     const ok = await confirmAction({
-      title: 'Assigner ce chauffeur ?',
-      text: 'Le chauffeur sélectionné sera affecté manuellement à cette course.',
-      confirmText: 'Assigner',
+      title: live ? 'Changer de chauffeur ?' : 'Assigner ce chauffeur ?',
+      text: live
+        ? 'Le chauffeur actuel sera retiré de la course et prévenu ; le nouveau chauffeur est affecté.'
+        : 'Le chauffeur sélectionné sera affecté manuellement à cette course.',
+      confirmText: live ? 'Réassigner' : 'Assigner',
     });
     if (!ok) return;
 
     this.assigningDriverId = driverId;
     try {
-      await this.dashboardDataService.assignDriverToOrder(order.id, driverId, order.clientId);
-      toastSuccess('Chauffeur assigné');
+      // Audited server assignment (deal, driver's job, bids closed, search stopped).
+      const res = await this.hub.assignOrder({ orderId: order.id, driverId, reassign: live, allowTypeMismatch: true });
+      toastSuccess(res.reopened ? 'Commande ré-ouverte et chauffeur assigné' : 'Chauffeur assigné');
       order.isAccepted = true;
-    } catch(e) {
+    } catch(e: any) {
       console.error(e);
-      toastError('Échec de l\'assignation du chauffeur');
+      toastError(e?.message || 'Échec de l\'assignation du chauffeur');
     } finally {
       this.assigningDriverId = null;
     }
   }
 
-  constructor(private dashboardDataService: DashboardDataService) {}
+  constructor(private dashboardDataService: DashboardDataService, private hub: AdminHubService) {}
 
   ngOnInit(): void {}
 
@@ -96,7 +123,9 @@ export class DealsTabComponent implements OnInit {
         (this.statusFilter === 'accepted' && dealStatus === 'accepted') ||
         (this.statusFilter === 'almost' && dealStatus === 'almost') ||
         (this.statusFilter === 'terminated' && dealStatus === 'terminated') ||
-        (this.statusFilter === 'pending' && (!dealStatus || dealStatus === 'pending'));
+        (this.statusFilter === 'pending' && !deal && !['canceled', 'expired'].includes((o as any).status)) ||
+        (this.statusFilter === 'canceled' && ((o as any).status === 'canceled' || dealStatus === 'canceled')) ||
+        (this.statusFilter === 'expired' && !deal && this.isOrderExpired(o));
 
       const matchesQuery = !this.searchQuery ||
         o.id?.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
@@ -123,18 +152,38 @@ export class DealsTabComponent implements OnInit {
     });
   }
 
+  /** The deal that counts for an order: the live one, else the most recent
+   *  (an order can have a canceled deal and then a new driver). */
   getDealForOrder(orderId: string): Deals | undefined {
-    return this.deals.find(d => d.idOrder === orderId);
+    const all = this.deals.filter(d => d.idOrder === orderId);
+    if (all.length <= 1) return all[0];
+    const live = all.find(d => ['accepted', 'almost'].includes(String(d.status || '').toLowerCase()));
+    return live || all.sort((a, b) => this.tsToMs(b.timestamp) - this.tsToMs(a.timestamp))[0];
+  }
+
+  /** Earlier deals of the same order (e.g. a driver who canceled). */
+  previousDeals(orderId: string): number {
+    return Math.max(0, this.deals.filter(d => d.idOrder === orderId).length - 1);
+  }
+
+  /** How the order was made: shared load, return seat, business, admin… */
+  originLabel(o: Orders): string | null {
+    const via = String((o as any).createdVia || '');
+    if (via === 'pool') return 'Shared load (on a trip in progress)';
+    if (via === 'return') return 'Return deal';
+    if (o.isAdministrative) return 'Created by admin';
+    if (via) return via.charAt(0).toUpperCase() + via.slice(1);
+    return null;
   }
 
   getNormalizedStatus(dealStatus?: string): { label: string; badgeClass: string } {
     const st = (dealStatus || '').toLowerCase().trim();
     if (st === 'accepted') {
-      return { label: 'Accepted (Active)', badgeClass: 'bg-primary text-white' };
+      return { label: 'Driver assigned', badgeClass: 'bg-primary text-white' };
     } else if (st === 'almost') {
-      return { label: 'In-Transit (On the way)', badgeClass: 'bg-warning text-dark' };
+      return { label: 'In transit', badgeClass: 'bg-warning text-dark' };
     } else if (st === 'terminated') {
-      return { label: 'Completed (Terminated)', badgeClass: 'bg-success text-white' };
+      return { label: 'Delivered', badgeClass: 'bg-success text-white' };
     } else if (st === 'canceled') {
       return { label: 'Canceled', badgeClass: 'bg-danger text-white' };
     }
@@ -191,6 +240,7 @@ export class DealsTabComponent implements OnInit {
   /** An order with no deal is "expired" once its scheduled time has passed
    *  or it's been sitting unmatched for > 72h. */
   isOrderExpired(o: Orders): boolean {
+    if ((o as any).status === 'expired') return true;
     if (this.getDealForOrder(o.id)) return false;
     const now = Date.now();
     const sched = this.tsToMs(o.scheduleAt);
@@ -203,6 +253,9 @@ export class DealsTabComponent implements OnInit {
   /** Sub-status shown on rows with no matched deal:
    *  Driver matched · No driver matching yet · Expired · no driver. */
   getPendingSubStatus(o: Orders): { label: string; badgeClass: string } {
+    if ((o as any).status === 'canceled') {
+      return { label: 'Canceled before a driver', badgeClass: 'bg-danger text-white' };
+    }
     if (this.getDealForOrder(o.id)) {
       return { label: 'Driver matched', badgeClass: 'bg-primary text-white' };
     }
@@ -222,24 +275,26 @@ export class DealsTabComponent implements OnInit {
     return u ? u.name : userId;
   }
 
+  /** Cancels the order for the customer (and its live deal), audited
+   *  server-side (adminCancelOrder) — never a silent flag flip. */
   async softDeleteOrder(order: Orders): Promise<void> {
     if (!order.id) return;
     const ok = await confirmAction({
-      title: 'Archiver cette commande ?',
-      text: `La commande ${order.id} sera archivée (soft-delete).`,
-      confirmText: 'Archiver',
+      title: 'Annuler cette commande ?',
+      text: `La commande ${order.id} sera annulée ; le client et le chauffeur éventuel sont prévenus.`,
+      confirmText: 'Annuler la commande',
       danger: true,
     });
     if (!ok) return;
 
     this.processingDeleteId = order.id;
     try {
-      await this.dashboardDataService.softDeleteOrder(order.id);
-      order.isAccepted = true;
-      toastSuccess('Commande archivée');
-    } catch (err) {
-      console.error('Failed to soft delete order:', err);
-      toastError('Erreur lors de l\'archivage de la commande');
+      await this.hub.cancelOrder({ orderId: order.id, reason: 'Admin: Orders & Deals' });
+      (order as any).status = 'canceled';
+      toastSuccess('Commande annulée');
+    } catch (err: any) {
+      console.error('Failed to cancel order:', err);
+      toastError(err?.message || 'Erreur lors de l\'annulation de la commande');
     } finally {
       this.processingDeleteId = null;
     }

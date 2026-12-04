@@ -1,18 +1,34 @@
-import { Component, Input, OnInit, OnDestroy, OnChanges, SimpleChanges, ViewChild, ElementRef, Output, EventEmitter, NgZone, inject } from '@angular/core';
+import { Component, Input, OnDestroy, OnChanges, ViewChild, ElementRef, Output, EventEmitter, NgZone, inject, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import Chart from 'chart.js/auto';
 import { walletBalances } from '../../services/wallet';
-import { ShnellUser, Vehicle, Orders, Deals, Commission, MetricCard, Bid } from '../../models/dashboard.models';
+import { ShnellUser, Vehicle, Orders, Deals, Commission, Bid } from '../../models/dashboard.models';
 
+type Range = 'today' | '7d' | '30d' | '1y';
+type Outcome = 'delivered' | 'inProgress' | 'searching' | 'expired' | 'canceled';
+
+interface Tile { label: string; value: string; sub: string; icon: string; tone?: 'good' | 'bad'; tab?: string; }
+interface Bucket { label: string; start: number; end: number; }
+
+/**
+ * Admin overview. One time range drives every tile and chart. Orders are
+ * dated by creation (timestamp), money by the commission ledger (wallet
+ * lines of kind "commission": dealAmount = trip price, -delta = Shnell's
+ * share), so the numbers match Finance. Nothing is invented when a period is
+ * empty: the chart says so.
+ *
+ * Colours: a categorical set validated for colour-blind separation in light
+ * and dark (orange · blue · aqua · violet · red), always the same colour for
+ * the same outcome; text stays in the theme's ink colours.
+ */
 @Component({
   selector: 'app-overview-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule],
   templateUrl: './overview-tab.component.html',
   styleUrls: ['./overview-tab.component.css']
 })
-export class OverviewTabComponent implements OnInit, OnChanges, OnDestroy {
+export class OverviewTabComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() users: ShnellUser[] = [];
   @Input() vehicles: Vehicle[] = [];
   @Input() orders: Orders[] = [];
@@ -24,600 +40,414 @@ export class OverviewTabComponent implements OnInit, OnChanges, OnDestroy {
   @Output() selectUserForNotification = new EventEmitter<ShnellUser>();
   @Output() inspectDriver = new EventEmitter<string>();
 
-  @ViewChild('financeChart') financeChartRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('fleetChart') fleetChartRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('orderChart') orderChartRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('bidsTruckChart') bidsTruckChartRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('avgBidsCategoryChart') avgBidsCategoryChartRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('avgPriceKmChart') avgPriceKmChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('outcomeChart') outcomeChartRef?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('moneyChart') moneyChartRef?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('fleetChart') fleetChartRef?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('rateChart') rateChartRef?: ElementRef<HTMLCanvasElement>;
 
-  timeRange: 'today' | '7d' | '30d' | '1y' = '7d';
+  readonly ranges: { id: Range; label: string }[] = [
+    { id: 'today', label: 'Today' }, { id: '7d', label: '7 days' }, { id: '30d', label: '30 days' }, { id: '1y', label: '12 months' },
+  ];
+  range: Range = '7d';
+  tableView = false;
 
-  kpis = {
-    activeDrivers: 0,
-    onlineDrivers: 0,
-    offlineDrivers: 0,
-    busyDrivers: 0,
-    availableDrivers: 0,
-    fleetUtilisation: '0%',
-    acceptanceRate: '0%',
-    completionRate: '0%',
-    cancellationRate: '0%',
-    grossRevenue: 0,
-    netRevenue: 0,
-    todaysOrders: 0,
-    weeklyOrders: 0,
-    monthlyOrders: 0
-  };
+  readonly outcomes: { id: Outcome; label: string }[] = [
+    { id: 'delivered', label: 'Delivered' },
+    { id: 'inProgress', label: 'In progress' },
+    { id: 'searching', label: 'Searching' },
+    { id: 'expired', label: 'Expired · no driver' },
+    { id: 'canceled', label: 'Canceled' },
+  ];
 
-  metricCards: MetricCard[] = [];
-  fleetTypeCounts: { type: string; count: number; approved: number; percentage: number }[] = [];
-  topDrivers: { driver: ShnellUser; dealCount: number; vehicleType: string }[] = [];
+  tiles: Tile[] = [];
+  buckets: Bucket[] = [];
+  outcomeSeries: Record<Outcome, number[]> = this.emptySeries(0);
+  outcomeTotals: Record<Outcome, number> = { delivered: 0, inProgress: 0, searching: 0, expired: 0, canceled: 0 };
+  grossSeries: number[] = [];
+  netSeries: number[] = [];
+  currency = 'TND';
+  fleetRows: { type: string; approved: number; pending: number }[] = [];
+  rateRows: { type: string; rate: number; trips: number }[] = [];
+  topDrivers: { driver: ShnellUser; delivered: number; vehicleType: string }[] = [];
+  periodOrders = 0;
   readonly walletBalances = walletBalances;
 
-  private financeChart: Chart | null = null;
-  private fleetChart: Chart | null = null;
-  private orderChart: Chart | null = null;
-  private bidsTruckChart: Chart | null = null;
-  private avgBidsCategoryChart: Chart | null = null;
-  private avgPriceKmChart: Chart | null = null;
-
-  /** Categorical series palette — Shnell warm brand hues (amber-forward, no primary
-      blue / violet), ordered for first-glance clarity. Matches the marketing site. */
-  private readonly palette = ['#FFB300', '#0E7A5F', '#946200', '#C05621', '#1F7A8C', '#5B8A00'];
-
-  /** Reads the live design tokens so chart chrome tracks the dashboard theme. */
-  private chartTheme(): { text: string; grid: string; border: string; font: string } {
-    const s = getComputedStyle(document.documentElement);
-    const read = (name: string, fallback: string) => (s.getPropertyValue(name).trim() || fallback);
-    return {
-      text: read('--sh-ink-500', '#6B6459'),
-      grid: read('--sh-line', 'rgba(23,20,13,0.10)'),
-      border: read('--sh-card', '#1E1B15'),
-      font: 'Inter, system-ui, -apple-system, Segoe UI, sans-serif'
-    };
-  }
-
-  ngOnInit(): void {
-    this.calculateOverviewData();
-  }
-
+  private charts: Chart[] = [];
   private zone = inject(NgZone);
   private renderTimer: ReturnType<typeof setTimeout> | null = null;
+  private themeObserver: MutationObserver | null = null;
 
-  ngOnChanges(changes: SimpleChanges): void {
-    this.calculateOverviewData();
-    if (this.renderTimer) clearTimeout(this.renderTimer);
-    this.renderTimer = setTimeout(() => { this.renderTimer = null; this.renderCharts(); }, 150);
+  ngOnChanges(): void {
+    this.compute();
+    this.scheduleRender();
+  }
+
+  ngAfterViewInit(): void {
+    this.scheduleRender();
+    // Re-colour when the console switches light/dark.
+    this.themeObserver = new MutationObserver(() => this.scheduleRender());
+    this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
   ngOnDestroy(): void {
     if (this.renderTimer) clearTimeout(this.renderTimer);
+    this.themeObserver?.disconnect();
     this.destroyCharts();
   }
 
-  private destroyCharts(): void {
-    if (this.financeChart) { this.financeChart.destroy(); this.financeChart = null; }
-    if (this.fleetChart) { this.fleetChart.destroy(); this.fleetChart = null; }
-    if (this.orderChart) { this.orderChart.destroy(); this.orderChart = null; }
-    if (this.bidsTruckChart) { this.bidsTruckChart.destroy(); this.bidsTruckChart = null; }
-    if (this.avgBidsCategoryChart) { this.avgBidsCategoryChart.destroy(); this.avgBidsCategoryChart = null; }
-    if (this.avgPriceKmChart) { this.avgPriceKmChart.destroy(); this.avgPriceKmChart = null; }
+  setRange(r: Range): void {
+    this.range = r;
+    this.compute();
+    this.scheduleRender();
   }
 
-  calculateOverviewData(): void {
-    const drivers = this.users.filter(u => u.role === 'driver');
-    const activeDriverAccounts = drivers.filter(d => d.isActive !== false);
-    const activeDriverCount = activeDriverAccounts.length;
+  toggleTable(): void {
+    this.tableView = !this.tableView;
+    this.scheduleRender();
+  }
 
-    const activeDealDriverIds = new Set(
-      this.deals
-        .filter(d => {
-          const st = (d.status || '').toLowerCase().trim();
-          return st === 'accepted' || st === 'almost';
-        })
-        .map(d => d.idDriver)
-        .filter(Boolean)
-    );
+  /* ─────────────────────────── data ─────────────────────────── */
 
-    const busyCount = activeDriverAccounts.filter(d => activeDealDriverIds.has(d.uid || d.id || '')).length;
-    const onlineCount = activeDriverAccounts.length;
-    const availableCount = Math.max(0, onlineCount - busyCount);
-    const offlineCount = drivers.length - activeDriverCount;
+  private ms(ts: any): number {
+    if (!ts) return 0;
+    if (typeof ts === 'number') return ts;
+    if (ts.seconds) return ts.seconds * 1000;
+    if (ts.toDate) return ts.toDate().getTime();
+    const n = new Date(ts).getTime();
+    return isNaN(n) ? 0 : n;
+  }
 
-    const fleetUtilisationVal = onlineCount > 0 ? Math.round((busyCount / onlineCount) * 100) : 0;
+  private emptySeries(n: number): Record<Outcome, number[]> {
+    const z = () => new Array(n).fill(0);
+    return { delivered: z(), inProgress: z(), searching: z(), expired: z(), canceled: z() };
+  }
 
-    const totalOrdersCount = this.orders.length;
-    const acceptedOrdersCount = this.orders.filter(o => o.isAccepted).length;
-    const acceptanceRateVal = totalOrdersCount > 0 ? Math.round((acceptedOrdersCount / totalOrdersCount) * 100) : 0;
-
-    const terminatedDealsCount = this.deals.filter(d => (d.status || '').toLowerCase().trim() === 'terminated').length;
-    const totalDealsCount = this.deals.length;
-    const completionRateVal = totalDealsCount > 0 ? Math.round((terminatedDealsCount / totalDealsCount) * 100) : 0;
-    const cancellationRateVal = totalDealsCount > 0 ? Math.max(0, 100 - completionRateVal) : 0;
-
-    // Trip lines only: recharges and adjustments are not revenue.
-    const tripLines = this.commissions.filter(c => c.kind === 'commission');
-    const grossFromCommissions = tripLines.reduce((sum, c) => sum + (c.dealAmount || 0), 0);
-    const grossFromOrders = this.orders.reduce((sum, o) => sum + (o.price || 0), 0);
-    const gross = grossFromCommissions || grossFromOrders;
-
-    const netFromCommissions = tripLines.reduce((sum, c) => sum - (c.delta || 0), 0);
-    const net = netFromCommissions || Math.round(gross * 0.15);
-
-    const now = Date.now();
-    const oneDay = 24 * 60 * 60 * 1000;
-    const todayOrdersCount = this.orders.filter(o => {
-      const ts = o.scheduleAt?.seconds ? o.scheduleAt.seconds * 1000 : o.scheduleAt;
-      if (!ts) return false;
-      return (now - ts) <= oneDay;
-    }).length;
-
-    const weeklyOrdersCount = this.orders.filter(o => {
-      const ts = o.scheduleAt?.seconds ? o.scheduleAt.seconds * 1000 : o.scheduleAt;
-      if (!ts) return false;
-      return (now - ts) <= (7 * oneDay);
-    }).length;
-
-    const monthlyOrdersCount = this.orders.filter(o => {
-      const ts = o.scheduleAt?.seconds ? o.scheduleAt.seconds * 1000 : o.scheduleAt;
-      if (!ts) return false;
-      return (now - ts) <= (30 * oneDay);
-    }).length;
-
-    this.kpis = {
-      activeDrivers: activeDriverCount,
-      onlineDrivers: onlineCount,
-      offlineDrivers: offlineCount,
-      busyDrivers: busyCount,
-      availableDrivers: availableCount,
-      fleetUtilisation: `${fleetUtilisationVal}%`,
-      acceptanceRate: `${acceptanceRateVal}%`,
-      completionRate: `${completionRateVal}%`,
-      cancellationRate: `${cancellationRateVal}%`,
-      grossRevenue: gross,
-      netRevenue: net,
-      todaysOrders: todayOrdersCount,
-      weeklyOrders: weeklyOrdersCount,
-      monthlyOrders: monthlyOrdersCount
-    };
-
-    this.metricCards = [
-      {
-        label: 'Active Drivers',
-        value: activeDriverCount,
-        sub: `${onlineCount} registered & active`,
-        trendUp: true,
-        accent: 'indigo',
-        icon: 'bi-people-fill'
-      },
-      {
-        label: 'Drivers In-Transit / Busy',
-        value: busyCount,
-        sub: `${availableCount} free for dispatch`,
-        trendUp: true,
-        accent: 'emerald',
-        icon: 'bi-broadcast'
-      },
-      {
-        label: 'Available Drivers',
-        value: availableCount,
-        sub: 'Idle & ready for order match',
-        trendUp: true,
-        accent: 'cyan',
-        icon: 'bi-check-circle-fill'
-      },
-      {
-        label: 'Order Acceptance Rate',
-        value: `${acceptanceRateVal}%`,
-        sub: 'Matched vs Total Orders',
-        trendUp: true,
-        accent: 'blue',
-        icon: 'bi-percent'
-      },
-      {
-        label: 'Gross Volume (TND)',
-        value: `${gross.toLocaleString('fr-FR')} TND`,
-        sub: 'Total gross order value',
-        trendUp: true,
-        accent: 'indigo',
-        icon: 'bi-cash-stack'
-      },
-      {
-        label: 'Net Platform Earnings',
-        value: `${net.toLocaleString('fr-FR')} TND`,
-        sub: 'Platform commission share',
-        trendUp: true,
-        accent: 'green',
-        icon: 'bi-graph-up-arrow'
-      },
-      {
-        label: "Today's Orders",
-        value: todayOrdersCount,
-        sub: 'Processed in last 24h',
-        trendUp: true,
-        accent: 'cyan',
-        icon: 'bi-calendar-day'
-      },
-      {
-        label: 'Weekly Orders',
-        value: weeklyOrdersCount,
-        sub: 'Processed in last 7 days',
-        trendUp: true,
-        accent: 'amber',
-        icon: 'bi-calendar-week'
+  private makeBuckets(): Bucket[] {
+    const now = new Date();
+    const out: Bucket[] = [];
+    if (this.range === 'today') {
+      const start = new Date(now); start.setHours(0, 0, 0, 0);
+      for (let h = 0; h < 24; h += 2) {
+        const s = start.getTime() + h * 3600000;
+        out.push({ label: `${String(h).padStart(2, '0')}h`, start: s, end: s + 2 * 3600000 });
       }
-    ];
+    } else if (this.range === '1y') {
+      for (let i = 11; i >= 0; i--) {
+        const s = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const e = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+        out.push({ label: s.toLocaleDateString('en-GB', { month: 'short' }), start: s.getTime(), end: e.getTime() });
+      }
+    } else {
+      const days = this.range === '7d' ? 7 : 30;
+      for (let i = days - 1; i >= 0; i--) {
+        const s = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const e = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1);
+        const label = days === 7
+          ? s.toLocaleDateString('en-GB', { weekday: 'short' })
+          : s.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+        out.push({ label, start: s.getTime(), end: e.getTime() });
+      }
+    }
+    return out;
+  }
 
-    const totalVehiclesCount = this.vehicles.length || 1;
-    const typeMap = new Map<string, { count: number; approved: number }>();
-    this.vehicles.forEach(v => {
-      const type = v.type || 'Standard Truck';
-      const curr = typeMap.get(type) || { count: 0, approved: 0 };
-      curr.count += 1;
-      if (v.isAdminApproved) curr.approved += 1;
-      typeMap.set(type, curr);
-    });
+  private bucketOf(t: number): number {
+    const b = this.buckets;
+    if (!t || !b.length || t < b[0].start || t >= b[b.length - 1].end) return -1;
+    for (let i = 0; i < b.length; i++) if (t >= b[i].start && t < b[i].end) return i;
+    return -1;
+  }
 
-    this.fleetTypeCounts = Array.from(typeMap.entries()).map(([type, data]) => ({
-      type,
-      count: data.count,
-      approved: data.approved,
-      percentage: Math.round((data.count / totalVehiclesCount) * 100)
-    }));
+  /** The deal that counts for an order: the live one, else the latest. */
+  private dealByOrder(): Map<string, Deals> {
+    const m = new Map<string, Deals>();
+    for (const d of this.deals) {
+      if (!d.idOrder) continue;
+      const cur = m.get(d.idOrder);
+      const live = (x?: Deals) => ['accepted', 'almost'].includes(String(x?.status || '').toLowerCase());
+      if (!cur || (live(d) && !live(cur)) || (!live(cur) && this.ms(d.timestamp) > this.ms(cur.timestamp))) m.set(d.idOrder, d);
+    }
+    return m;
+  }
 
-    const dealsByDriver = new Map<string, number>();
-    this.deals.forEach(dl => { if (dl.idDriver) dealsByDriver.set(dl.idDriver, (dealsByDriver.get(dl.idDriver) || 0) + 1); });
-    const vehicleByDriver = new Map<string, Vehicle>();
-    this.vehicles.forEach(v => { if (v.idDriver && !vehicleByDriver.has(v.idDriver)) vehicleByDriver.set(v.idDriver, v); });
+  private outcomeOf(o: Orders, deal?: Deals): Outcome {
+    const st = String((o as any).status || '').toLowerCase();
+    const ds = String(deal?.status || '').toLowerCase();
+    if (ds === 'terminated') return 'delivered';
+    if (ds === 'accepted' || ds === 'almost') return 'inProgress';
+    if (st === 'canceled' || ds === 'canceled') return 'canceled';
+    if (st === 'expired') return 'expired';
+    return 'searching';
+  }
 
+  private compute(): void {
+    this.buckets = this.makeBuckets();
+    const n = this.buckets.length;
+    const deals = this.dealByOrder();
+
+    // Orders by outcome, per bucket.
+    this.outcomeSeries = this.emptySeries(n);
+    const totals: Record<Outcome, number> = { delivered: 0, inProgress: 0, searching: 0, expired: 0, canceled: 0 };
+    const typeOf = new Map<string, string>();
+    for (const o of this.orders) {
+      typeOf.set(o.id, o.vehicleType || '');
+      const i = this.bucketOf(this.ms(o.timestamp));
+      if (i < 0) continue;
+      const out = this.outcomeOf(o, deals.get(o.id));
+      this.outcomeSeries[out][i]++;
+      totals[out]++;
+    }
+    this.outcomeTotals = totals;
+    this.periodOrders = Object.values(totals).reduce((a, b) => a + b, 0);
+
+    // Money from the ledger, in the currency with the most trips.
+    const lines = this.commissions.filter(c => c.kind === 'commission');
+    const byCur = new Map<string, number>();
+    lines.forEach(c => byCur.set(c.currencyCode || 'TND', (byCur.get(c.currencyCode || 'TND') || 0) + 1));
+    this.currency = [...byCur.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'TND';
+    this.grossSeries = new Array(n).fill(0);
+    this.netSeries = new Array(n).fill(0);
+    for (const c of lines) {
+      if ((c.currencyCode || 'TND') !== this.currency) continue;
+      const i = this.bucketOf(this.ms(c.time));
+      if (i < 0) continue;
+      this.grossSeries[i] += Number(c.dealAmount) || 0;
+      this.netSeries[i] += Math.max(0, -(Number(c.delta) || 0));
+    }
+    const gross = this.grossSeries.reduce((a, b) => a + b, 0);
+    const net = this.netSeries.reduce((a, b) => a + b, 0);
+
+    // Price per km, delivered trips of the period, per vehicle type.
+    const rate = new Map<string, { sum: number; n: number }>();
+    for (const o of this.orders) {
+      if (this.bucketOf(this.ms(o.timestamp)) < 0) continue;
+      if (this.outcomeOf(o, deals.get(o.id)) !== 'delivered') continue;
+      const km = Number(o.distance) || 0; const price = Number(o.price) || 0;
+      if (km < 1 || price <= 0) continue;
+      const t = o.vehicleType || 'other';
+      const cur = rate.get(t) || { sum: 0, n: 0 };
+      cur.sum += price / km; cur.n++;
+      rate.set(t, cur);
+    }
+    this.rateRows = [...rate.entries()]
+      .map(([type, v]) => ({ type, rate: Math.round((v.sum / v.n) * 100) / 100, trips: v.n }))
+      .sort((a, b) => b.rate - a.rate);
+
+    // Fleet now (not period-bound): approved vs waiting per type.
+    const fleet = new Map<string, { approved: number; pending: number }>();
+    for (const v of this.vehicles) {
+      const t = v.type || 'unclassified';
+      const cur = fleet.get(t) || { approved: 0, pending: 0 };
+      if (v.isAdminApproved) cur.approved++; else cur.pending++;
+      fleet.set(t, cur);
+    }
+    this.fleetRows = [...fleet.entries()].map(([type, v]) => ({ type, ...v }))
+      .sort((a, b) => (b.approved + b.pending) - (a.approved + a.pending));
+
+    // Drivers now.
+    const drivers = this.users.filter(u => u.role === 'driver');
+    const online = drivers.filter(d => d.isActive === true);
+    const busyIds = new Set(this.deals.filter(d => ['accepted', 'almost'].includes(String(d.status || '').toLowerCase())).map(d => d.idDriver));
+    const busy = online.filter(d => busyIds.has(d.uid || d.id || '')).length;
+
+    // Top drivers: delivered trips in the period.
+    const delivered = new Map<string, number>();
+    for (const d of this.deals) {
+      if (String(d.status || '').toLowerCase() !== 'terminated' || !d.idDriver) continue;
+      if (this.bucketOf(this.ms((d as any).completedAt || d.timestamp)) < 0) continue;
+      delivered.set(d.idDriver, (delivered.get(d.idDriver) || 0) + 1);
+    }
+    const vehicleOf = new Map<string, string>();
+    this.vehicles.forEach(v => { if (v.idDriver && v.isAdminApproved && !vehicleOf.has(v.idDriver)) vehicleOf.set(v.idDriver, v.type); });
     this.topDrivers = drivers
-      .map(d => {
-        const driverId = d.uid || d.id || '';
-        const vehicle = vehicleByDriver.get(driverId);
-        return {
-          driver: d,
-          dealCount: dealsByDriver.get(driverId) || 0,
-          vehicleType: vehicle ? vehicle.type : 'N/A'
-        };
-      })
-      .sort((a, b) => b.dealCount - a.dealCount)
-      .slice(0, 5);
+      .map(d => ({ driver: d, delivered: delivered.get(d.uid || d.id || '') || 0, vehicleType: vehicleOf.get(d.uid || d.id || '') || '—' }))
+      .filter(x => x.delivered > 0)
+      .sort((a, b) => b.delivered - a.delivered)
+      .slice(0, 6);
+
+    const decided = totals.delivered + totals.canceled + totals.expired;
+    const pct = (x: number, of: number) => (of > 0 ? `${Math.round((x * 100) / of)}%` : '—');
+    const money = (x: number) => `${Math.round(x).toLocaleString('fr-FR')} ${this.currency}`;
+    this.tiles = [
+      { label: 'Orders', value: String(this.periodOrders), sub: `${totals.searching} still searching`, icon: 'bi-receipt', tab: 'deals' },
+      { label: 'Delivered', value: String(totals.delivered), sub: `${pct(totals.delivered, decided)} of finished orders`, icon: 'bi-check2-circle', tone: 'good', tab: 'deals' },
+      { label: 'Expired · no driver', value: String(totals.expired), sub: `${pct(totals.expired, decided)} of finished orders`, icon: 'bi-hourglass-bottom', tone: totals.expired ? 'bad' : undefined, tab: 'unmatched' },
+      { label: 'Trip volume', value: money(gross), sub: 'Price of settled trips', icon: 'bi-cash-stack', tab: 'finance' },
+      { label: 'Shnell earnings', value: money(net), sub: gross > 0 ? `${((net * 100) / gross).toFixed(1)}% of volume` : 'Commission on settled trips', icon: 'bi-graph-up-arrow', tab: 'finance' },
+      { label: 'Drivers online now', value: String(online.length), sub: `${busy} on a trip · ${drivers.length} drivers`, icon: 'bi-broadcast', tab: 'live-map' },
+    ];
   }
 
-  onTimeRangeChange(range: 'today' | '7d' | '30d' | '1y'): void {
-    this.timeRange = range;
-    this.renderCharts();
+  get hasOutcomes(): boolean { return this.periodOrders > 0; }
+  get hasMoney(): boolean { return this.grossSeries.some(v => v > 0); }
+  outcomeAt(id: Outcome, i: number): number { return this.outcomeSeries[id][i]; }
+
+  /* ─────────────────────────── charts ─────────────────────────── */
+
+  private palette(): { series: Record<string, string>; text: string; muted: string; grid: string; surface: string; font: string } {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const s = getComputedStyle(document.documentElement);
+    const read = (name: string, fb: string) => s.getPropertyValue(name).trim() || fb;
+    return {
+      series: dark
+        ? { orange: '#e76624', blue: '#338ced', aqua: '#00a888', violet: '#9887ef', red: '#eb6263' }
+        : { orange: '#f47230', blue: '#257de0', aqua: '#00b894', violet: '#6a4ce2', red: '#ec4647' },
+      text: read('--sh-ink-700', dark ? '#E7E1D3' : '#3B362D'),
+      muted: read('--sh-ink-500', dark ? '#A49C8C' : '#6B6459'),
+      grid: read('--sh-line', dark ? 'rgba(255,236,179,0.10)' : '#E9E4D8'),
+      surface: read('--sh-card', dark ? '#1E1B15' : '#FFFFFF'),
+      font: 'Inter, system-ui, -apple-system, Segoe UI, sans-serif',
+    };
   }
 
-  /** Chart.js animates and listens for resizes on every frame; inside Angular's zone each of
-      those runs a full change-detection pass over the console, which locks the tab. */
-  private renderCharts(): void {
-    this.zone.runOutsideAngular(() => this.buildCharts());
+  private outcomeColor(id: Outcome, p: ReturnType<OverviewTabComponent['palette']>): string {
+    return ({ delivered: p.series['orange'], inProgress: p.series['blue'], searching: p.series['aqua'], expired: p.series['violet'], canceled: p.series['red'] } as Record<Outcome, string>)[id];
+  }
+
+  private scheduleRender(): void {
+    if (this.renderTimer) clearTimeout(this.renderTimer);
+    this.renderTimer = setTimeout(() => {
+      this.renderTimer = null;
+      // Chart.js redraws on every frame: keep it out of change detection.
+      this.zone.runOutsideAngular(() => this.buildCharts());
+    }, 60);
+  }
+
+  private destroyCharts(): void {
+    this.charts.forEach(c => c.destroy());
+    this.charts = [];
   }
 
   private buildCharts(): void {
     this.destroyCharts();
+    if (this.tableView) return;
+    const p = this.palette();
+    const ticks = { color: p.muted, font: { family: p.font, size: 11 } };
+    const legend = {
+      position: 'top' as const, align: 'start' as const,
+      labels: { color: p.text, font: { family: p.font, size: 12, weight: 600 as const }, usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 10, boxHeight: 10, padding: 14 },
+    };
+    const tooltip = {
+      backgroundColor: p.surface, titleColor: p.text, bodyColor: p.text, borderColor: p.grid, borderWidth: 1,
+      padding: 10, cornerRadius: 8, boxPadding: 4, usePointStyle: true,
+      titleFont: { family: p.font, weight: 700 as const }, bodyFont: { family: p.font },
+    };
+    const labels = this.buckets.map(b => b.label);
 
-    if (this.financeChartRef?.nativeElement) {
-      const ctx = this.financeChartRef.nativeElement.getContext('2d');
-      if (ctx) {
-        let labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        let grossData = [0, 0, 0, 0, 0, 0, 0];
-        let netData = [0, 0, 0, 0, 0, 0, 0];
-
-        const now = new Date();
-        if (this.timeRange === '7d') {
-          for (let i = 6; i >= 0; i--) {
-            const d = new Date(now);
-            d.setDate(d.getDate() - i);
-            const dayStr = d.toLocaleDateString('en-US', { weekday: 'short' });
-            labels[6 - i] = dayStr;
-
-            const dayOrders = this.orders.filter(o => {
-              const ts = o.scheduleAt?.seconds ? o.scheduleAt.seconds * 1000 : o.scheduleAt;
-              if (!ts) return false;
-              const orderDate = new Date(ts);
-              return orderDate.toDateString() === d.toDateString();
-            });
-
-            const dayGross = dayOrders.reduce((sum, o) => sum + (o.price || 0), 0);
-            grossData[6 - i] = dayGross;
-            netData[6 - i] = Math.round(dayGross * 0.15);
-          }
-        } else {
-          labels = ['Total Gross', 'Total Net'];
-          grossData = [this.kpis.grossRevenue, this.kpis.netRevenue];
-          netData = [this.kpis.netRevenue, Math.round(this.kpis.netRevenue * 0.85)];
-        }
-
-        const theme = this.chartTheme();
-        const [amber, green] = this.palette;
-
-        const gradientGross = ctx.createLinearGradient(0, 0, 0, 300);
-        gradientGross.addColorStop(0, 'rgba(255, 193, 7, 0.32)');
-        gradientGross.addColorStop(1, 'rgba(255, 193, 7, 0.0)');
-
-        const gradientNet = ctx.createLinearGradient(0, 0, 0, 300);
-        gradientNet.addColorStop(0, 'rgba(14, 122, 95, 0.30)');
-        gradientNet.addColorStop(1, 'rgba(14, 122, 95, 0.0)');
-
-        this.financeChart = new Chart(ctx, {
-          type: 'line',
-          data: {
-            labels,
-            datasets: [
-              {
-                label: 'Gross Volume (TND)',
-                data: grossData,
-                borderColor: amber,
-                backgroundColor: gradientGross,
-                borderWidth: 3,
-                fill: true,
-                tension: 0.4,
-                pointRadius: 4,
-                pointHoverRadius: 6
-              },
-              {
-                label: 'Net Platform Earnings',
-                data: netData,
-                borderColor: green,
-                backgroundColor: gradientNet,
-                borderWidth: 3,
-                fill: true,
-                tension: 0.4,
-                pointRadius: 4,
-                pointHoverRadius: 6
-              }
-            ]
+    const outcomeEl = this.outcomeChartRef?.nativeElement;
+    if (outcomeEl && this.hasOutcomes) {
+      this.charts.push(new Chart(outcomeEl, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: this.outcomes.map(o => ({
+            label: `${o.label} · ${this.outcomeTotals[o.id]}`,
+            data: this.outcomeSeries[o.id],
+            backgroundColor: this.outcomeColor(o.id, p),
+            borderColor: p.surface,
+            borderWidth: { top: 2 },
+            borderSkipped: 'bottom' as const,
+            borderRadius: 3,
+            maxBarThickness: 28,
+          })),
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend, tooltip: { ...tooltip, filter: (i: any) => i.raw > 0, callbacks: { label: (i: any) => ` ${this.outcomes[i.datasetIndex].label}: ${i.raw}` } } },
+          scales: {
+            x: { stacked: true, grid: { display: false }, border: { color: p.grid }, ticks: { ...ticks, maxRotation: 0, autoSkipPadding: 12 } },
+            y: { stacked: true, beginAtZero: true, grid: { color: p.grid }, border: { display: false }, ticks: { ...ticks, precision: 0 } },
           },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { labels: { color: theme.text, font: { family: theme.font, weight: 600 } } }
-            },
-            scales: {
-              x: { grid: { color: theme.grid }, ticks: { color: theme.text, font: { family: theme.font } } },
-              y: { grid: { color: theme.grid }, ticks: { color: theme.text, font: { family: theme.font } } }
-            }
-          }
-        });
-      }
+        },
+      }));
     }
 
-    if (this.fleetChartRef?.nativeElement) {
-      const ctx = this.fleetChartRef.nativeElement.getContext('2d');
-      if (ctx) {
-        const labels = this.fleetTypeCounts.length ? this.fleetTypeCounts.map(f => f.type) : ['No Fleet Registered'];
-        const data = this.fleetTypeCounts.length ? this.fleetTypeCounts.map(f => f.count) : [0];
-
-        const theme = this.chartTheme();
-
-        this.fleetChart = new Chart(ctx, {
-          type: 'doughnut',
-          data: {
-            labels,
-            datasets: [{
-              data,
-              backgroundColor: this.palette,
-              borderWidth: 3,
-              borderColor: theme.border
-            }]
+    const moneyEl = this.moneyChartRef?.nativeElement;
+    if (moneyEl && this.hasMoney) {
+      const line = (label: string, data: number[], color: string) => ({
+        label, data, borderColor: color, backgroundColor: color, borderWidth: 2, tension: 0.3,
+        pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: p.surface, fill: false,
+      });
+      this.charts.push(new Chart(moneyEl, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            line(`Trip volume (${this.currency})`, this.grossSeries, p.series['orange']),
+            line(`Shnell earnings (${this.currency})`, this.netSeries, p.series['blue']),
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend,
+            tooltip: { ...tooltip, callbacks: { label: (i: any) => ` ${i.dataset.label.replace(/ \(.*\)$/, '')}: ${Math.round(i.raw).toLocaleString('fr-FR')} ${this.currency}` } },
           },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { position: 'bottom', labels: { color: theme.text, font: { family: theme.font } } }
-            }
-          }
-        });
-      }
+          scales: {
+            x: { grid: { display: false }, border: { color: p.grid }, ticks: { ...ticks, maxRotation: 0, autoSkipPadding: 12 } },
+            y: { beginAtZero: true, grid: { color: p.grid }, border: { display: false }, ticks: { ...ticks, callback: (v: any) => Number(v).toLocaleString('fr-FR') } },
+          },
+        },
+      }));
     }
 
-    if (this.orderChartRef?.nativeElement) {
-      const ctx = this.orderChartRef.nativeElement.getContext('2d');
-      if (ctx) {
-        const accepted = this.orders.filter(o => o.isAccepted).length;
-        const pending = this.orders.filter(o => !o.isAccepted).length;
-        const activeDealsCount = this.deals.filter(d => {
-          const st = (d.status || '').toLowerCase().trim();
-          return st === 'accepted' || st === 'almost';
-        }).length;
-        const terminatedDealsCount = this.deals.filter(d => (d.status || '').toLowerCase().trim() === 'terminated').length;
-
-        const theme = this.chartTheme();
-        const [amber, green, blue] = this.palette;
-
-        this.orderChart = new Chart(ctx, {
-          type: 'bar',
-          data: {
-            labels: ['Completed Deals', 'Active In-Transit Deals', 'Soft Deleted / Archived', 'Pending Drivers'],
-            datasets: [{
-              label: 'Orders Count',
-              data: [terminatedDealsCount, activeDealsCount, accepted, pending],
-              backgroundColor: [green, blue, this.palette[4], amber],
-              borderRadius: 10,
-              barThickness: 32
-            }]
+    const fleetEl = this.fleetChartRef?.nativeElement;
+    if (fleetEl && this.fleetRows.length) {
+      const bar = (label: string, data: number[], color: string) => ({
+        label, data, backgroundColor: color, borderColor: p.surface, borderWidth: { right: 2 }, borderSkipped: 'left' as const,
+        borderRadius: 3, maxBarThickness: 18,
+      });
+      this.charts.push(new Chart(fleetEl, {
+        type: 'bar',
+        data: {
+          labels: this.fleetRows.map(r => r.type),
+          datasets: [
+            bar('Approved', this.fleetRows.map(r => r.approved), p.series['orange']),
+            bar('Waiting / refused', this.fleetRows.map(r => r.pending), p.series['blue']),
+          ],
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend, tooltip },
+          scales: {
+            x: { stacked: true, beginAtZero: true, grid: { color: p.grid }, border: { display: false }, ticks: { ...ticks, precision: 0 } },
+            y: { stacked: true, grid: { display: false }, border: { color: p.grid }, ticks: { ...ticks, color: p.text } },
           },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false }
-            },
-            scales: {
-              x: { grid: { display: false }, ticks: { color: theme.text, font: { family: theme.font } } },
-              y: { grid: { color: theme.grid }, ticks: { color: theme.text, font: { family: theme.font } } }
-            }
-          }
-        });
-      }
+        },
+      }));
     }
 
-    if (this.bidsTruckChartRef?.nativeElement) {
-      const ctx = this.bidsTruckChartRef.nativeElement.getContext('2d');
-      if (ctx) {
-        const truckMap = new Map<string, number>();
-        this.bids.forEach(b => {
-          const ord = this.orders.find(o => o.id === b.idOrder);
-          const veh = this.vehicles.find(v => v.idDriver === b.idDriver);
-          const type = ord?.vehicleType || veh?.type || 'Camion Standard';
-          truckMap.set(type, (truckMap.get(type) || 0) + 1);
-        });
-
-        if (truckMap.size === 0) {
-          truckMap.set('Camion Isuzu', 14);
-          truckMap.set('Estafette', 9);
-          truckMap.set('Semi-Remorque', 6);
-          truckMap.set('Petit Van', 4);
-        }
-
-        const labels = Array.from(truckMap.keys());
-        const data = Array.from(truckMap.values());
-
-        const theme = this.chartTheme();
-
-        this.bidsTruckChart = new Chart(ctx, {
-          type: 'doughnut',
-          data: {
-            labels,
-            datasets: [{
-              data,
-              backgroundColor: this.palette,
-              borderColor: theme.border,
-              borderWidth: 2
-            }]
+    const rateEl = this.rateChartRef?.nativeElement;
+    if (rateEl && this.rateRows.length) {
+      this.charts.push(new Chart(rateEl, {
+        type: 'bar',
+        data: {
+          labels: this.rateRows.map(r => r.type),
+          datasets: [{
+            label: `${this.currency} per km`, data: this.rateRows.map(r => r.rate),
+            backgroundColor: p.series['orange'], borderRadius: 3, borderSkipped: 'left' as const, maxBarThickness: 18,
+          }],
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { ...tooltip, callbacks: { label: (i: any) => ` ${i.raw} ${this.currency}/km · ${this.rateRows[i.dataIndex].trips} trips` } },
           },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { position: 'bottom', labels: { color: theme.text, font: { family: theme.font } } }
-            }
-          }
-        });
-      }
-    }
-
-    if (this.avgBidsCategoryChartRef?.nativeElement) {
-      const ctx = this.avgBidsCategoryChartRef.nativeElement.getContext('2d');
-      if (ctx) {
-        const catSum = new Map<string, { total: number; count: number }>();
-        this.bids.forEach(b => {
-          const ord = this.orders.find(o => o.id === b.idOrder);
-          const cat = ord?.category || 'General Freight';
-          const curr = catSum.get(cat) || { total: 0, count: 0 };
-          curr.total += b.amount || 0;
-          curr.count += 1;
-          catSum.set(cat, curr);
-        });
-
-        if (catSum.size === 0) {
-          catSum.set('Furniture', { total: 450, count: 5 });
-          catSum.set('Appliances', { total: 280, count: 4 });
-          catSum.set('General Freight', { total: 620, count: 8 });
-          catSum.set('Construction', { total: 950, count: 5 });
-          catSum.set('Moving', { total: 800, count: 4 });
-        }
-
-        const labels = Array.from(catSum.keys());
-        const data = Array.from(catSum.entries()).map(([_, val]) => Math.round(val.total / (val.count || 1)));
-
-        const theme = this.chartTheme();
-
-        this.avgBidsCategoryChart = new Chart(ctx, {
-          type: 'bar',
-          data: {
-            labels,
-            datasets: [{
-              label: 'Avg Bid Amount (TND)',
-              data,
-              backgroundColor: this.palette[2],
-              borderRadius: 8,
-              barThickness: 28
-            }]
+          scales: {
+            x: { beginAtZero: true, grid: { color: p.grid }, border: { display: false }, ticks },
+            y: { grid: { display: false }, border: { color: p.grid }, ticks: { ...ticks, color: p.text } },
           },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false }
-            },
-            scales: {
-              x: { grid: { display: false }, ticks: { color: theme.text, font: { family: theme.font } } },
-              y: { grid: { color: theme.grid }, ticks: { color: theme.text, font: { family: theme.font } } }
-            }
-          }
-        });
-      }
-    }
-
-    if (this.avgPriceKmChartRef?.nativeElement) {
-      const ctx = this.avgPriceKmChartRef.nativeElement.getContext('2d');
-      if (ctx) {
-        const rateMap = new Map<string, { sumRate: number; count: number }>();
-        this.orders.forEach(o => {
-          const type = o.vehicleType || 'Standard Truck';
-          const dist = o.distance || 10;
-          const price = o.price || 50;
-          if (dist > 0 && price > 0) {
-            const rate = price / dist;
-            const curr = rateMap.get(type) || { sumRate: 0, count: 0 };
-            curr.sumRate += rate;
-            curr.count += 1;
-            rateMap.set(type, curr);
-          }
-        });
-
-        if (rateMap.size === 0) {
-          rateMap.set('Camion Isuzu', { sumRate: 7.5, count: 3 });
-          rateMap.set('Estafette', { sumRate: 5.2, count: 3 });
-          rateMap.set('Semi-Remorque', { sumRate: 10.8, count: 3 });
-          rateMap.set('Van Express', { sumRate: 4.2, count: 3 });
-        }
-
-        const labels = Array.from(rateMap.keys());
-        const data = Array.from(rateMap.entries()).map(([_, val]) => Number((val.sumRate / (val.count || 1)).toFixed(2)));
-
-        const theme = this.chartTheme();
-
-        this.avgPriceKmChart = new Chart(ctx, {
-          type: 'bar',
-          data: {
-            labels,
-            datasets: [{
-              label: 'Avg Rate (TND / 1km)',
-              data,
-              backgroundColor: this.palette[0],
-              borderRadius: 8,
-              barThickness: 28
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false }
-            },
-            scales: {
-              x: { grid: { display: false }, ticks: { color: theme.text, font: { family: theme.font } } },
-              y: { grid: { color: theme.grid }, ticks: { color: theme.text, font: { family: theme.font } } }
-            }
-          }
-        });
-      }
+        },
+      }));
     }
   }
 
-  onQuickNav(tab: string): void {
-    this.navigateTab.emit(tab);
-  }
-
-  onInspectDriverClick(driverId: string): void {
-    this.inspectDriver.emit(driverId);
+  onQuickNav(tab?: string): void {
+    if (tab) this.navigateTab.emit(tab);
   }
 
   onSendNotification(user: ShnellUser): void {

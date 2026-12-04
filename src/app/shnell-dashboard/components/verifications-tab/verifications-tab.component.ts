@@ -78,7 +78,7 @@ export class VerificationsTabComponent {
   openDossier(v: any) {
     this.selectedVerification = v;
     if (v.cinFrontUrl) this.activeAssetTab = 'cinFront';
-    else if (v.drivingLicenseFrontUrl) this.activeAssetTab = 'permitFront';
+    else if ((v.permitFrontUrl || v.drivingLicenseFrontUrl)) this.activeAssetTab = 'permitFront';
     else this.activeAssetTab = 'cinFront';
     this.loadIdentityReview(v.uid);
   }
@@ -122,6 +122,8 @@ export class VerificationsTabComponent {
     const img = event.target as HTMLImageElement;
     if ((img as any)._failed) return;
     (img as any)._failed = true;
-    img.src = 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=400&auto=format&fit=crop&q=80';
+    // Never show a stock photo in place of a driver's paper: say it failed.
+    img.removeAttribute('src');
+    img.alt = 'This file could not be loaded';
   }
 }

@@ -11,18 +11,12 @@ import { BlogComponent } from './components/blog/blog.component';
 import { PrivacyPolicyComponent } from './components/privacy-policy/privacy-policy.component';
 import { DeleteAccountComponent } from './components/delete-account/delete-account.component';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
-import { FleetIntelligenceDashboardComponent } from './components/fleet-intelligence/fleet-intelligence.component';
-import { DriverDetailsComponent } from './components/fleet-intelligence/driver-details/driver-details.component';
 import { ProfileComponent } from './components/profile/profile.component';
 // import { PartnerdashComponent } from './components/partnerdash/partnerdash.component';   // PARTNERS HIDDEN
-import { RetourspaymentsComponent } from './components/retourspayments/retourspayments.component';
 import { SignInComponent } from './components/auth/sign-in/sign-in.component';
 // import { SignUpComponent } from './components/auth/sign-up/sign-up.component';   // PARTNERS HIDDEN
 import { PublicLayoutComponent } from './public-layout/public-layout.component';
-import { AdminDriverManagementComponent } from './admin-driver-management/admin-driver-management.component';
-import { AdminCompanyManagementComponent } from './admin-company-management/admin-company-management.component';
 import { AdminGuard, AuthedGuard } from './roleguard';   // + ApprovedCompanyGuard when partners return
-import { ExpiredOrdersComponent } from './expired-orders/expired-orders.component';
 import { UpdateStopLocationComponent } from './update-stop-location/update-stop-location.component';
 import { ShnellDashboardComponent } from './shnell-dashboard/shnell-dashboard.component';
 import { UserDashboardComponent } from './user-dashboard/user-dashboard.component';
@@ -98,15 +92,20 @@ const routes: Routes = [
     canActivate: [AdminGuard],
    // resolve: { user: UserResolver },
     children: [
-      { path: 'admin-driver-management/details', component: AdminDriverManagementComponent  }, // route protected by AdminGuard
-      { path: 'admin-company-management', component: AdminCompanyManagementComponent }, // approve/reject professional accounts
-      { path: 'analytics', component: FleetIntelligenceDashboardComponent },
-      { path: 'analytics/driver-details', component: DriverDetailsComponent },
+      // The admin console is ONE hub (home-admin?tab=…); every write goes through an
+      // audited Cloud Function. The old pages wrote bans, approvals and accType from
+      // the browser and read pre-v2 data: their URLs now open the hub screen that
+      // replaced them (old bookmarks keep working).
+      { path: 'admin-driver-management/details', redirectTo: '/home-admin?tab=account&uid=:id', pathMatch: 'full' },
+      { path: 'analytics/driver-details', redirectTo: '/home-admin?tab=account&uid=:id', pathMatch: 'full' },
+      { path: 'analytics', redirectTo: '/home-admin?tab=overview', pathMatch: 'full' },
+      { path: 'expired-orders', redirectTo: '/home-admin?tab=unmatched', pathMatch: 'full' },
+      // Partner (company) program is parked — see "PARTNERS HIDDEN" above.
+      { path: 'admin-company-management', redirectTo: '/home-admin?tab=business', pathMatch: 'full' },
+      { path: 'retour-payment', redirectTo: '/home-admin?tab=finance', pathMatch: 'full' },
       { path: 'profile', component: ProfileComponent },
-      { path: 'expired-orders', component: ExpiredOrdersComponent , }, // route protected by AdminGuard
-      { path: 'retour-payment', component: RetourspaymentsComponent },
       { path: 'home-admin', component: ShnellDashboardComponent },
-      { path: '', redirectTo: 'profile', pathMatch: 'full' },
+      { path: '', redirectTo: 'home-admin', pathMatch: 'full' },
     ]
   },
 

@@ -173,7 +173,7 @@ export class SignInComponent implements OnInit, OnDestroy {
         // --- NEW ACCOUNT --- same seed as the client app (phone set by the server once verified).
         const seed: Record<string, any> = {
           email: user.email || '', name: user.displayName || '', phone: '',
-          role: 'user', accType: 'standard', isActive: false, darkMode: false, language: 'fr',
+          role: 'user', accType: 'eco', isActive: false, darkMode: false, language: 'fr',
           platform: 'web', isPhoneVerified: false, isBanned: false, isVerified: false,
           createdAt: serverTimestamp(),
         };

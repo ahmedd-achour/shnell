@@ -14,7 +14,7 @@ import { alertTone, alertType } from '../alerts-tab/alerts-tab.component';
 import { WalletMovementComponent } from '../wallet-movement/wallet-movement.component';
 import { confirmAction, toastError, toastSuccess } from '../../../shared/swal';
 
-type Section = 'timeline' | 'wallet' | 'trips' | 'admin' | 'devices' | 'inbox' | 'calls' | 'fleet';
+type Section = 'timeline' | 'wallet' | 'trips' | 'admin' | 'devices' | 'inbox' | 'calls' | 'fleet' | 'docs';
 
 interface TimelineItem {
   at: number;
@@ -100,6 +100,7 @@ export class AccountTabComponent implements OnChanges, OnDestroy {
     this.subs.forEach(s => s.unsubscribe());
     this.subs = [];
     Object.assign(this, {
+      identity: null, carteGrise: {}, papersFor: null, preview: null,
       user: null, wallet: null, driverFile: null, ledger: [], audit: [], alerts: [], devices: [], inbox: [],
       calls: [], vehicles: [], orders: [], dealsAsDriver: [], dealsAsClient: [], ledgerCurrency: 'all',
     });
@@ -205,7 +206,7 @@ export class AccountTabComponent implements OnChanges, OnDestroy {
   floorIn(cur: string): number {
     const own = this.config?.balance_block_thresholds?.[cur];
     if (typeof own === 'number') return own;
-    if (cur === 'TND') return typeof this.config?.balance_block_threshold === 'number' ? this.config.balance_block_threshold : -20;
+    if (cur === 'TND') return typeof this.config?.balance_block_threshold === 'number' ? this.config.balance_block_threshold : 0;
     return 0;
   }
 
@@ -339,8 +340,9 @@ export class AccountTabComponent implements OnChanges, OnDestroy {
     await this.run(() => this.hub.updateAccount({ userId: this.uid!, bizTier: t }), `Offre Business : ${name}`);
   }
 
-  async setTier(t: string): Promise<void> {
-    if (String(this.user?.accType || '') === t) return;
+  /** Account type: 'eco' | 'pro' only (PRO drivers are rung first for PRO moves). */
+  async setTier(t: 'eco' | 'pro'): Promise<void> {
+    if ((this.user?.accType === 'pro' ? 'pro' : 'eco') === t) return;
     await this.run(() => this.hub.updateAccount({ userId: this.uid!, accType: t }), `Palier : ${t.toUpperCase()}`);
   }
 
@@ -402,8 +404,87 @@ export class AccountTabComponent implements OnChanges, OnDestroy {
       case 'inbox': return this.inbox.length;
       case 'calls': return this.calls.length;
       case 'fleet': return this.vehicles.length;
+      case 'docs': return this.personalDocs.filter(d => d.url).length + this.vehicleDocs.reduce((n, v) => n + v.files.filter(f => f.url).length, 0);
       default: return null;
     }
+  }
+
+  /* ---------------------------- documents ---------------------------- */
+
+  /** Admin-only extras, loaded once per account when Documents opens. */
+  identity: any = null;
+  carteGrise: Record<string, any> = {};
+  papersLoading = false;
+  private papersFor: string | null = null;
+  preview: { label: string; url: string } | null = null;
+
+  /** drivers/{uid}: the four photos the driver app uploads (personal_verification_screen). */
+  get personalDocs(): { label: string; url: string | null }[] {
+    const d = this.driverFile || {};
+    return [
+      { label: 'ID card · front', url: d.cinFrontUrl || null },
+      { label: 'ID card · back', url: d.cinBackUrl || null },
+      { label: 'Driving licence · front', url: d.permitFrontUrl || d.drivingLicenseFrontUrl || null },
+      { label: 'Driving licence · back', url: d.permitBackUrl || d.drivingLicenseBackUrl || null },
+    ];
+  }
+
+  /** Per vehicle: carte grise (private/papers) + the vehicle photos. */
+  get vehicleDocs(): { id: string; title: string; files: { label: string; url: string | null }[] }[] {
+    return this.vehicles.map(v => {
+      const p = this.carteGrise[v.id] || {};
+      const photos: string[] = Array.from(new Set([v.vehicleAssetUrl, ...(Array.isArray(v.allAssets) ? v.allAssets : [])].filter(Boolean)));
+      return {
+        id: v.id,
+        title: `${v.type || 'Vehicle'} ${v.licensePlate || ''}`.trim(),
+        files: [
+          { label: 'Carte grise · front', url: p.carteGriseFrontUrl || null },
+          { label: 'Carte grise · back', url: p.carteGriseBackUrl || null },
+          ...photos.map((u, i) => ({ label: `Vehicle photo ${i + 1}`, url: u })),
+        ],
+      };
+    });
+  }
+
+  get verificationLabel(): string {
+    const d = this.driverFile || {};
+    if (d.isVerified === true) return 'Identity verified';
+    const st = String(d.verificationStatus || '');
+    return st ? `Identity: ${st.replace(/_/g, ' ')}` : 'Identity not verified yet';
+  }
+
+  openSection(id: Section): void {
+    this.section = id;
+    if (id === 'docs') this.loadPapers();
+  }
+
+  async loadPapers(force = false): Promise<void> {
+    const uid = this.uid;
+    if (!uid || (!force && this.papersFor === uid + ':' + this.vehicles.length)) return;
+    this.papersFor = uid + ':' + this.vehicles.length;
+    this.papersLoading = true;
+    try {
+      const res = await this.hub.driverPapers(uid, this.vehicles.map(v => v.id));
+      if (this.uid !== uid) return;
+      this.identity = res.identity;
+      this.carteGrise = res.papers;
+    } finally {
+      this.papersLoading = false;
+    }
+  }
+
+  identityFields(): { k: string; v: string }[] {
+    const i = this.identity || {};
+    const src = i.extracted || i.fields || i;
+    const keys: [string, string][] = [
+      ['fullName', 'Name'], ['firstName', 'First name'], ['lastName', 'Last name'], ['cinNumber', 'ID number'],
+      ['birthDate', 'Birth date'], ['licenseNumber', 'Licence number'], ['licenseCategories', 'Licence categories'],
+      ['licenseExpiry', 'Licence expiry'], ['verdict', 'AI verdict'], ['summary', 'AI note'],
+    ];
+    return keys
+      .map(([k, label]) => ({ k: label, v: src[k] ?? i[k] }))
+      .filter(x => x.v !== undefined && x.v !== null && x.v !== '')
+      .map(x => ({ k: x.k, v: Array.isArray(x.v) ? x.v.join(', ') : String(x.v) }));
   }
 
   readonly sections: { id: Section; label: string; icon: string; driverOnly?: boolean }[] = [
@@ -411,6 +492,7 @@ export class AccountTabComponent implements OnChanges, OnDestroy {
     { id: 'wallet', label: 'Transactions', icon: 'bi-wallet2' },
     { id: 'trips', label: 'Trips & orders', icon: 'bi-truck' },
     { id: 'admin', label: 'Admin log', icon: 'bi-shield-check' },
+    { id: 'docs', label: 'Documents', icon: 'bi-person-vcard', driverOnly: true },
     { id: 'fleet', label: 'Vehicles', icon: 'bi-car-front', driverOnly: true },
     { id: 'devices', label: 'Devices', icon: 'bi-phone' },
     { id: 'inbox', label: 'Notifications', icon: 'bi-bell' },

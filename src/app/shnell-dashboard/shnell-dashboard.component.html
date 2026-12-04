@@ -1,41 +1,34 @@
 <div class="dashboard-root min-vh-100 position-relative" [attr.data-theme]="isDarkMode ? 'dark' : 'light'">
-  <!-- Skeleton Loading Overlay -->
+  <!-- Loading -->
   <div class="loading-overlay d-flex flex-column align-items-center justify-content-center" *ngIf="loading">
-    <div class="spinner-border text-brand mb-3" style="width: 3.5rem; height: 3.5rem;" role="status"></div>
-    <div class="loading-label mono tracking-wider text-brand fw-bold fs-7">SYNCHRONIZING FLEET PLATFORM DATA...</div>
+    <div class="spinner-border text-brand mb-3" style="width: 3rem; height: 3rem;" role="status"></div>
+    <div class="loading-label fw-semibold">Loading Shnell data…</div>
   </div>
 
   <!-- Main Content -->
   <main class="dashboard-content-area flex-grow-1 p-0" *ngIf="!loading">
-    
-    <!-- Header with Stats -->
-    <header class="dash-header mb-4 p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
-      <div class="d-flex align-items-center gap-3">
+
+    <!-- Page header: what this page is, what it's for, and what's waiting -->
+    <header class="dash-header mb-4">
+      <div class="dash-header__title">
         <div class="dash-header-icon"><i class="bi" [ngClass]="activeTabIcon"></i></div>
-        <div>
-          <h2 class="mb-0 font-heading fs-4">{{ activeTabLabel }}</h2>
-          <small class="d-block fs-8">{{ today | date:'fullDate' }}</small>
+        <div class="min-w-0">
+          <h2 class="mb-0">{{ activeTabLabel }}</h2>
+          <p class="dash-header__help mb-0">{{ activeTabHelp }}</p>
         </div>
       </div>
-      <div class="d-flex gap-3 align-items-center flex-wrap">
-        <!-- Active Drivers Live Pill -->
-        <div class="status-pill success px-3 py-2 d-flex align-items-center gap-2">
-          <span class="pulse-ring"></span>
-          <span class="fs-8 fw-bold mono">{{ activeDriversCount }} DRIVERS LIVE</span>
-        </div>
-
-        <!-- Things waiting for an admin: one click to the screen that clears them -->
-        <button class="status-pill px-3 py-2 d-flex align-items-center gap-2 border-0" [ngClass]="criticalAlertsCount ? 'error' : openAlertsCount ? 'warning' : 'info'" (click)="setTab('alerts')">
-          <i class="bi bi-bell-fill"></i>
-          <span class="fs-8 fw-bold mono">{{ openAlertsCount }} OPEN ALERTS</span>
+      <div class="dash-chips">
+        <button type="button" class="dash-chip ok" (click)="setTab('live-map')" title="Open the live map">
+          <span class="pulse-ring"></span>{{ activeDriversCount }} driver{{ activeDriversCount === 1 ? '' : 's' }} online
         </button>
-        <button *ngIf="pendingRechargesCount" class="status-pill warning px-3 py-2 d-flex align-items-center gap-2 border-0" (click)="setTab('finance')">
-          <i class="bi bi-shield-lock"></i>
-          <span class="fs-8 fw-bold mono">{{ pendingRechargesCount }} RECHARGES TO APPROVE</span>
+        <button type="button" class="dash-chip" [ngClass]="criticalAlertsCount ? 'bad' : openAlertsCount ? 'warn' : 'calm'" (click)="setTab('alerts')">
+          <i class="bi bi-bell-fill"></i>{{ openAlertsCount ? openAlertsCount + ' to-do' + (openAlertsCount === 1 ? '' : 's') : 'Nothing to do' }}
         </button>
-        <button class="status-pill px-3 py-2 d-flex align-items-center gap-2 border-0" [ngClass]="pendingVehiclesCount ? 'warning' : 'info'" (click)="setTab('vehicles')">
-          <i class="bi bi-truck"></i>
-          <span class="fs-8 fw-bold mono">{{ pendingVehiclesCount }} VEHICLES TO REVIEW</span>
+        <button type="button" *ngIf="pendingRechargesCount" class="dash-chip warn" (click)="setTab('finance')">
+          <i class="bi bi-wallet2"></i>{{ pendingRechargesCount }} top-up{{ pendingRechargesCount === 1 ? '' : 's' }} to approve
+        </button>
+        <button type="button" *ngIf="pendingVehiclesCount" class="dash-chip warn" (click)="setTab('vehicles')">
+          <i class="bi bi-truck"></i>{{ pendingVehiclesCount }} vehicle{{ pendingVehiclesCount === 1 ? '' : 's' }} to check
         </button>
       </div>
     </header>
@@ -106,6 +99,9 @@
       [driverLocations]="driverLocations"
       [users]="users"
       [vehicles]="vehicles"
+      [deals]="deals"
+      [orders]="orders"
+      [verifications]="verifications"
       (inspectDriver)="onInspectDriver($event)"
       (selectUserForNotification)="onSelectUserForNotification($event)">
     </app-live-map-tab>
@@ -156,12 +152,12 @@
       (inspectDriver)="onInspectDriver($event)">
     </app-dispatch-order-tab>
 
-    <app-dispatch-center-tab
-      *ngIf="activeTab === 'dispatch-center'"
-      [orders]="orders"
+    <app-unmatched-orders-tab
+      *ngIf="activeTab === 'unmatched'"
       [users]="users"
-      [vehicles]="vehicles">
-    </app-dispatch-center-tab>
+      [focusOrderId]="focusOrderId"
+      (openAccount)="openAccount($event)">
+    </app-unmatched-orders-tab>
 
     <app-assistant-tab
       *ngIf="activeTab === 'assistant'"

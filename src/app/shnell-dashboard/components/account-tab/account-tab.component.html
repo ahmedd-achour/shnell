@@ -2,10 +2,10 @@
 <div *ngIf="!uid" class="hub-card" style="max-width: 640px; margin: 40px auto">
   <div class="hub-card__body text-center py-4">
     <i class="bi bi-person-bounding-box" style="font-size: 2.4rem; color: var(--sh-amber-700)"></i>
-    <h4 class="fw-bold mt-2 mb-1">Account 360</h4>
-    <p class="hub-dim fs-7 mb-3">Open any driver, customer or partner to see their wallet, every transaction, the admin log, trips, devices and notifications.</p>
+    <h4 class="fw-bold mt-2 mb-1">Find a person</h4>
+    <p class="hub-dim fs-7 mb-3">Type a name, phone or e-mail to open their page: profile, documents, vehicles, trips and money.</p>
     <div class="position-relative text-start">
-      <input class="hub-input w-100" [(ngModel)]="pickQuery" placeholder="Search by name, phone, e-mail or uid" aria-label="Find an account">
+      <input class="hub-input w-100" [(ngModel)]="pickQuery" placeholder="Name, phone, e-mail or account id" aria-label="Find an account">
       <ul class="hub-tl hub-card mt-1" *ngIf="pickMatches.length">
         <li *ngFor="let u of pickMatches" (click)="openAccount.emit(u.uid || u.id || '')" style="cursor: pointer">
           <div class="hub-tl__main"><div class="hub-tl__title">{{ u.name || u.uid }}</div><div class="hub-tl__meta">{{ u.role }} · {{ u.phone || u.email }}</div></div>
@@ -28,7 +28,7 @@
           <div class="d-flex flex-wrap align-items-center gap-2">
             <h3 class="mb-0 fw-bold" style="font-family: var(--sh-font-display); letter-spacing: -.02em">{{ user.name || 'Unnamed account' }}</h3>
             <span class="hub-tag tone-info">{{ roleLabel }}</span>
-            <span class="hub-tag" *ngIf="user.accType" [ngClass]="user.accType === 'pro' ? 'tone-warning' : 'tone-muted'">{{ user.accType | uppercase }}</span>
+            <span class="hub-tag" *ngIf="user.role === 'driver' || user.accType === 'pro'" [ngClass]="user.accType === 'pro' ? 'tone-warning' : 'tone-muted'">{{ user.accType === 'pro' ? 'PRO' : 'ECO' }}</span>
             <span class="hub-tag tone-danger" *ngIf="banned"><i class="bi bi-slash-circle"></i> Banned</span>
             <span class="hub-tag tone-success" *ngIf="isDriver && verified"><i class="bi bi-patch-check"></i> Verified</span>
             <span class="hub-tag tone-warning" *ngIf="isDriver && !verified"><i class="bi bi-patch-exclamation"></i> Not verified</span>
@@ -49,7 +49,7 @@
             <button class="hub-btn" (click)="menuOpen = !menuOpen" [attr.aria-expanded]="menuOpen" aria-label="More actions"><i class="bi bi-three-dots"></i></button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm" [class.show]="menuOpen" style="right: 0; left: auto" (click)="menuOpen = false">
               <li *ngIf="isDriver"><button class="dropdown-item" [disabled]="busy" (click)="toggleVerified()"><i class="bi me-2" [ngClass]="verified ? 'bi-patch-exclamation' : 'bi-patch-check'"></i>{{ verified ? 'Revoke verification' : 'Mark as verified' }}</button></li>
-              <li><button class="dropdown-item" [disabled]="busy" (click)="setTier(user.accType === 'pro' ? 'standard' : 'pro')"><i class="bi bi-award me-2"></i>Switch to {{ user.accType === 'pro' ? 'STANDARD' : 'PRO' }}</button></li>
+              <li><button class="dropdown-item" [disabled]="busy" (click)="setTier(user.accType === 'pro' ? 'eco' : 'pro')"><i class="bi bi-award me-2"></i>Switch to {{ user.accType === 'pro' ? 'ECO' : 'PRO' }}</button></li>
               <li *ngIf="!isDriver"><button class="dropdown-item" [disabled]="busy" (click)="toggleBusiness()"><i class="bi bi-briefcase me-2"></i>{{ business ? 'Disable Shnell Business' : 'Enable Shnell Business' }}</button></li>
               <ng-container *ngIf="!isDriver && business">
                 <li><h6 class="dropdown-header">Business offer (own drivers)</h6></li>
@@ -127,7 +127,7 @@
       <div class="hub-card__body pb-2">
         <div class="hub-seg">
           <ng-container *ngFor="let s of sections">
-            <button *ngIf="!s.driverOnly || isDriver" [class.on]="section === s.id" (click)="section = s.id">
+            <button *ngIf="!s.driverOnly || isDriver" [class.on]="section === s.id" (click)="openSection(s.id)">
               <i class="bi" [ngClass]="s.icon"></i> {{ s.label }}<span class="n" *ngIf="sectionCount(s.id) !== null">{{ sectionCount(s.id) }}</span>
             </button>
           </ng-container>
@@ -232,6 +232,41 @@
         <ng-template #noAudit><div class="hub-empty"><i class="bi bi-shield"></i>No admin action on this account.</div></ng-template>
       </ng-container>
 
+      <!-- Documents (admin-only files) -->
+      <ng-container *ngIf="section === 'docs'">
+        <div class="hub-card__body">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div class="hub-tl__title"><i class="bi bi-person-vcard me-1"></i>Personal documents</div>
+            <span class="hub-chip" [ngClass]="verified ? 'tone-success' : 'tone-warning'">{{ verificationLabel }}</span>
+          </div>
+          <div class="doc-grid">
+            <button type="button" class="doc-tile" *ngFor="let d of personalDocs" [disabled]="!d.url" (click)="d.url && (preview = { label: d.label, url: d.url })">
+              <img *ngIf="d.url" [src]="d.url" [alt]="d.label" loading="lazy">
+              <span *ngIf="!d.url" class="doc-missing"><i class="bi bi-image"></i>Not uploaded</span>
+              <span class="doc-label">{{ d.label }}</span>
+            </button>
+          </div>
+
+          <div class="doc-ai" *ngIf="papersLoading"><span class="spinner-border spinner-border-sm me-1"></span>Loading private files…</div>
+          <div class="doc-ai" *ngIf="!papersLoading && identityFields().length">
+            <div class="hub-tl__title mb-1"><i class="bi bi-robot me-1"></i>What the AI read on the papers</div>
+            <dl class="doc-dl"><ng-container *ngFor="let f of identityFields()"><dt>{{ f.k }}</dt><dd>{{ f.v }}</dd></ng-container></dl>
+          </div>
+
+          <div *ngFor="let v of vehicleDocs" class="mt-3">
+            <div class="hub-tl__title mb-2"><i class="bi bi-truck me-1"></i>{{ v.title }}</div>
+            <div class="doc-grid">
+              <button type="button" class="doc-tile" *ngFor="let d of v.files" [disabled]="!d.url" (click)="d.url && (preview = { label: v.title + ' · ' + d.label, url: d.url })">
+                <img *ngIf="d.url" [src]="d.url" [alt]="d.label" loading="lazy">
+                <span *ngIf="!d.url" class="doc-missing"><i class="bi bi-image"></i>Not uploaded</span>
+                <span class="doc-label">{{ d.label }}</span>
+              </button>
+            </div>
+          </div>
+          <div class="hub-empty" *ngIf="!vehicles.length"><i class="bi bi-truck"></i>No vehicle registered.</div>
+        </div>
+      </ng-container>
+
       <!-- Vehicles -->
       <ng-container *ngIf="section === 'fleet'">
         <ul class="hub-tl" *ngIf="vehicles.length; else noVeh">
@@ -303,3 +338,15 @@
 </ng-container>
 
 <app-wallet-movement *ngIf="showMovement" [users]="users" [user]="asShnellUser" [config]="config" [direction]="movementDirection" (closed)="showMovement = false"></app-wallet-movement>
+
+<!-- Full-size document viewer -->
+<div class="doc-viewer" *ngIf="preview" (click)="preview = null" role="dialog" aria-modal="true">
+  <div class="doc-viewer__bar" (click)="$event.stopPropagation()">
+    <span>{{ preview.label }}</span>
+    <span>
+      <a [href]="preview.url" target="_blank" rel="noopener" class="hub-btn hub-btn--sm"><i class="bi bi-box-arrow-up-right"></i> Open</a>
+      <button type="button" class="hub-btn hub-btn--sm" (click)="preview = null"><i class="bi bi-x-lg"></i></button>
+    </span>
+  </div>
+  <img [src]="preview.url" [alt]="preview.label" (click)="$event.stopPropagation()">
+</div>

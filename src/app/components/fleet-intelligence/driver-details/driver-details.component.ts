@@ -162,7 +162,8 @@ export class DriverDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
-  async updateAccType(accType: string): Promise<void> {
+  /** Only 'eco' | 'pro' exist (the old 'standard' is Éco). */
+  async updateAccType(accType: 'eco' | 'pro'): Promise<void> {
     if (!this.driver || !this.driverId) return;
     this.isProcessing = true;
     try {
@@ -277,7 +278,9 @@ export class DriverDetailsComponent implements OnInit, OnDestroy {
       if (t.includes('tow') || t.includes('depann') || t.includes('dépann')) return 'assets/trucks/tow_truck.png';
     if (t.includes('medium_heavy')) return 'assets/trucks/medium_heavy.png';
       if (t.includes('super_heavy')) return 'assets/trucks/super_heavy.png';
-      if (t.includes('light') || t.includes('voiture') || t.includes('car')) return 'assets/trucks/light.png';
+      if (t.includes('personal_car') || t.includes('voiture')) return 'assets/trucks/personal_car.png';
+      if (t.includes('personal_car') || t.includes('voiture')) return 'assets/trucks/personal_car.png';
+    if (t.includes('light') || t.includes('voiture') || t.includes('car')) return 'assets/trucks/light.png';
       if (t.includes('heavy')) return 'assets/trucks/heavy.png';
       if (t.includes('medium') || t.includes('camion') || t.includes('truck')) return 'assets/trucks/medium.png';
       if (t.includes('popular') || t.includes('light')) return 'assets/trucks/popular.png';

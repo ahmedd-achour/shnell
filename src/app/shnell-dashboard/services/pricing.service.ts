@@ -39,9 +39,27 @@ export class PricingService {
     return { baseFee, distanceFee, stopFee, parcelFee, agreedPrice };
   }
 
-  /** Commission the platform keeps for a given deal price. PRO companies typically pass 0 (spec §12). */
-  computeCommission(agreedPrice: number, commissionPercentage: number): { commissionAmount: number; driverAmount: number } {
-    const commissionAmount = Number((agreedPrice * (commissionPercentage / 100)).toFixed(2));
+  /** Commission rule of a country, same as the server (functions/lib/commission.js):
+   *  settings/config.commission_percentage (default, fraction or percent; 15 when
+   *  missing) and commission_by_country {CC: {percent, fixed}}. */
+  commissionRuleFor(config: any, countryCode: string | undefined): { percent: number; fixed: number } {
+    const raw = Number(config?.commission_percentage);
+    const base = Number.isFinite(raw) && raw >= 0 && raw <= 100 ? (raw <= 1 ? raw * 100 : raw) : 15;
+    const entry = (config?.commission_by_country || {})[String(countryCode || '').toUpperCase()];
+    if (!entry) return { percent: base, fixed: 0 };
+    const p = Number(entry.percent);
+    const fixed = Number(entry.fixed);
+    return {
+      percent: entry.percent !== undefined && entry.percent !== null && Number.isFinite(p) && p >= 0 && p <= 100 ? p : base,
+      fixed: Number.isFinite(fixed) && fixed > 0 ? fixed : 0,
+    };
+  }
+
+  /** Commission the platform keeps for a given deal price: percent + fixed fee,
+   *  never more than the price. The server bills it at trip end (processTripEnd). */
+  computeCommission(agreedPrice: number, commissionPercentage: number, fixedFee = 0): { commissionAmount: number; driverAmount: number } {
+    const raw = agreedPrice * (commissionPercentage / 100) + (agreedPrice > 0 ? fixedFee : 0);
+    const commissionAmount = Number(Math.min(agreedPrice, raw).toFixed(2));
     return { commissionAmount, driverAmount: agreedPrice };
   }
 }

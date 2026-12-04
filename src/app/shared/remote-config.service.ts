@@ -26,8 +26,9 @@ export class RemoteConfigService {
     this.rc = this.injector.get(RemoteConfig);
     this.rc.settings.minimumFetchIntervalMillis = 3600000;
     this.rc.defaultConfig = {
+      // Public Mapbox token (pk.*), restricted to Shnell's URLs in Mapbox.
+      // Never put a secret key in Remote Config: every visitor can read it.
       mapbox_access_token: '',
-      google_maps_api_key: '',
     };
     try {
       await fetchAndActivate(this.rc);
@@ -42,5 +43,4 @@ export class RemoteConfigService {
   }
 
   get mapboxAccessToken(): string { return this.value('mapbox_access_token'); }
-  get googleMapsApiKey(): string { return this.value('google_maps_api_key'); }
 }

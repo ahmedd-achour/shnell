@@ -56,7 +56,7 @@ export class VehiclesTabComponent implements OnInit {
   selectedType = '';
   /** settings/vehicles keys, cheapest first as in the catalog. */
   catalogTypes: string[] = [];
-  private static readonly CATALOG_ORDER = ['super_light', 'light', 'light_medium', 'medium', 'medium_heavy', 'heavy', 'super_heavy', 'tow_truck'];
+  private static readonly CATALOG_ORDER = ['super_light', 'personal_car', 'light', 'light_medium', 'medium', 'medium_heavy', 'heavy', 'super_heavy', 'tow_truck'];
 
   constructor(
     private dashboardDataService: DashboardDataService,

@@ -42,7 +42,6 @@ import { DragDropModule } from '@angular/cdk/drag-drop';
 import { AdminDriverManagementComponent } from './admin-driver-management/admin-driver-management.component';
 import { AdminCompanyManagementComponent } from './admin-company-management/admin-company-management.component';
 import { PendingApprovalComponent } from './components/pending-approval/pending-approval.component';
-import { ExpiredOrdersComponent } from './expired-orders/expired-orders.component';
 import { UpdateStopLocationComponent } from './update-stop-location/update-stop-location.component';
 import { APP_INITIALIZER, NgModule } from '@angular/core';
 import { RemoteConfigService } from './shared/remote-config.service';
@@ -78,7 +77,6 @@ export function playerFactory() {
     AdminDriverManagementComponent,
     AdminCompanyManagementComponent,
     PendingApprovalComponent,
-    ExpiredOrdersComponent,
     UpdateStopLocationComponent,
   ],
   imports: [

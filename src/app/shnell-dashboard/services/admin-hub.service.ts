@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Auth } from '@angular/fire/auth';
 import {
   Firestore, collection, collectionData, doc, docData, query, where, orderBy, limit,
-  updateDoc, serverTimestamp, documentId,
+  updateDoc, serverTimestamp, documentId, getDoc,
 } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { Observable, combineLatest, of } from 'rxjs';
@@ -130,6 +130,27 @@ export class AdminHubService {
     return this.safe(collectionData(q, { idField: 'id' }), []);
   }
 
+  /** Admin-only private files: the AI identity review (drivers/{uid}/private/identity)
+   *  and each vehicle's carte grise (vehicles/{id}/private/papers). */
+  async driverPapers(uid: string, vehicleIds: string[]): Promise<{ identity: any; papers: Record<string, any> }> {
+    const read = async (path: string[]) => {
+      try {
+        const s = await getDoc(doc(this.fs, path[0], ...path.slice(1)));
+        return s.exists() ? s.data() : null;
+      } catch (e) {
+        console.warn('papers read failed', path.join('/'), e);
+        return null;
+      }
+    };
+    const [identity, ...cards] = await Promise.all([
+      read(['drivers', uid, 'private', 'identity']),
+      ...vehicleIds.map(id => read(['vehicles', id, 'private', 'papers'])),
+    ]);
+    const papers: Record<string, any> = {};
+    vehicleIds.forEach((id, i) => { if (cards[i]) papers[id] = cards[i]; });
+    return { identity, papers };
+  }
+
   vehicles$(uid: string): Observable<any[]> {
     return this.safe(collectionData(query(collection(this.fs, 'vehicles'), where('idDriver', '==', uid)), { idField: 'id' }), []);
   }
@@ -145,6 +166,16 @@ export class AdminHubService {
       query(collection(this.fs, 'deals'), where(f, '==', uid), limit(300)), { idField: 'id' }), [] as any[])
       .pipe(startWith([] as any[]));
     return combineLatest([one('idDriver'), one('idUser')]).pipe(map(([asDriver, asClient]) => ({ asDriver, asClient })));
+  }
+
+  /** Orders no driver holds (data model v2): still searching (isAccepted
+   *  false) and expired (status "expired": the search ended, nobody took it).
+   *  Two bounded queries instead of reading every order and every deal. */
+  unmatchedOrders$(max = 300): Observable<{ open: any[]; expired: any[] }> {
+    const q = (c: any) => this.safe(collectionData(query(collection(this.fs, 'orders'), c, limit(max)), { idField: 'docId' }), [] as any[])
+      .pipe(startWith([] as any[]));
+    return combineLatest([q(where('isAccepted', '==', false)), q(where('status', '==', 'expired'))])
+      .pipe(map(([open, expired]) => ({ open, expired })));
   }
 
   calls$(uid: string): Observable<any[]> {
@@ -166,6 +197,14 @@ export class AdminHubService {
 
   retryDispatch = this.call<{ orderId: string }>('retryOrderDispatch');
 
+  /** Ranked drivers for an order (near, online, free, right vehicle), server-side. */
+  dispatchCandidates = this.call<{ orderId: string; radiusKm?: number; limit?: number }, DispatchCandidates>('adminDispatchCandidates');
+
+  /** Hands an order to a driver (deal, job card, bids closed, search stopped,
+   *  audited). Re-opens an order whose search expired with nobody. */
+  assignOrder = this.call<{ orderId: string; driverId: string; price?: number; allowTypeMismatch?: boolean; reassign?: boolean; note?: string },
+    { success: boolean; dealId: string; previousDriver: string | null; reopened?: boolean }>('adminAssignOrder');
+
   resetPassword = this.call<{ email: string; newPassword: string }>('updateUserPasswordAdmin');
 
   broadcast = this.call<{ title: string; body: string; userIds?: string[]; topic?: string; category?: string }>('adminBroadcast');
@@ -175,6 +214,16 @@ export class AdminHubService {
     const fn = httpsCallable<{ question: string; history: AssistantTurn[] }, AssistantAnswer>(this.fns, 'adminAssistant', { timeout: 180000 });
     return (await fn({ question, history })).data;
   }
+}
+
+export interface DispatchCandidate {
+  driverId: string; name: string; phone: string; distanceKm: number; online: boolean; banned: boolean;
+  activeTrips: number; approvedTypes: string[]; typeMatch: boolean; rating: number | null; ratingCount: number;
+  completedTrips: number; balance: number; currencyCode: string; lastSeenMinutes: number | null; bidAmount: number | null;
+}
+export interface DispatchCandidates {
+  pickup: { lat: number; lng: number }; radiusKm: number; requestedType: string | null;
+  candidates: DispatchCandidate[]; totalInRange: number;
 }
 
 export interface AssistantTurn { role: 'user' | 'model'; text: string; }

@@ -111,7 +111,7 @@ export class SignUpComponent {
         name: businessName,
         phone,
         role: 'company-onheld',
-        accType: 'standard',
+        accType: 'eco',
         isBanned: false,
         darkMode: true,
         drivers: [], // roster this company can direct-assign to (see profile.component.ts)

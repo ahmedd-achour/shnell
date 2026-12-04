@@ -103,7 +103,7 @@ export class AttentionStripComponent implements OnInit, OnChanges, OnDestroy {
   private floorIn(cur: string): number {
     const own = this.config?.balance_block_thresholds?.[cur];
     if (typeof own === 'number') return own;
-    if (cur === 'TND') return typeof this.config?.balance_block_threshold === 'number' ? this.config.balance_block_threshold : -20;
+    if (cur === 'TND') return typeof this.config?.balance_block_threshold === 'number' ? this.config.balance_block_threshold : 0;
     return 0;
   }
 }

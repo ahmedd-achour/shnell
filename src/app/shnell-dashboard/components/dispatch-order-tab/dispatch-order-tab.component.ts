@@ -8,8 +8,7 @@ import {
   MAPBOX_TOKEN, MAPBOX_STYLE_STREET, makePinEl, tnLngLat,
   mapboxForwardGeocode, mapboxReverseGeocode,
 } from '../../../shared/mapbox';
-import { CrossTabSyncService } from '../../../services/cross-tab-sync.service';
-import { NotificationService } from '../../services/notification.service';
+import { AdminHubService } from '../../services/admin-hub.service';
 import { toastSuccess, toastError } from '../../../shared/swal';
 
 interface StopRow {
@@ -81,7 +80,7 @@ export class DispatchOrderTabComponent implements OnInit, AfterViewInit, OnDestr
     'Heavy Straps', 'Moving Blankets', 'Hand Truck / Trolley',
     'Extra Helper / Loader', 'Packaging Boxes', 'Disassembly Tools'
   ];
-  vehicleTypeList: string[] = ['super_light', 'light', 'medium', 'medium_heavy', 'heavy', 'super_heavy', 'popular', 'tow_truck'];
+  vehicleTypeList: string[] = ['super_light', 'personal_car', 'light', 'medium', 'medium_heavy', 'heavy', 'super_heavy', 'popular', 'tow_truck'];
 
   driverSearchQuery = '';
   isSubmitting = false;
@@ -90,8 +89,7 @@ export class DispatchOrderTabComponent implements OnInit, AfterViewInit, OnDestr
 
   constructor(
     private firestore: Firestore,
-    private crossTabSyncService: CrossTabSyncService,
-    private notificationService: NotificationService
+    private hub: AdminHubService
   ) {}
 
   ngOnInit(): void {
@@ -415,7 +413,7 @@ export class DispatchOrderTabComponent implements OnInit, AfterViewInit, OnDestr
         stopIds.push(ref.id);
       }
 
-      // 2. order doc — current (slimmed) Orders model + isAdministrative
+      // 2. order doc — data model v2 Orders + isAdministrative (no customer push)
       const orderDocRef = doc(collection(this.firestore, 'orders'));
       const orderId = orderDocRef.id;
 
@@ -435,46 +433,26 @@ export class DispatchOrderTabComponent implements OnInit, AfterViewInit, OnDestr
         stops: stopIds,
         timestamp: serverTimestamp(),
         vehicleType: this.vehicleType || 'camion',
-        isAccepted: true,
+        // Open: adminAssignOrder below hands it to the driver atomically.
+        isAccepted: false,
         scheduleAt: scheduleAtVal,
         category: 'eco',
         optionalAssets: optionalAssetsVal,
         budget: budgetVal,
         notes: notesVal,
         currencyCode: 'TND',
+        countryCode: 'TN',
         isBiddingMode: false,
         isAdministrative: true
       });
 
-      // 3. deal
-      const dealDocRef = await addDoc(collection(this.firestore, 'deals'), {
-        idOrder: orderId,
-        idDriver: this.selectedDriverId,
-        idUser: this.selectedUserId || 'ADMIN_CONSOLE',
-        idVehicle: this.selectedDriverVehicle?.id || '',
-        status: 'accepted',
-        timestamp: serverTimestamp()
+      // 3. the driver: audited server assignment (deal, driver's job card under
+      //    the order id, both parties notified by onDealLifecycle).
+      const res = await this.hub.assignOrder({
+        orderId, driverId: this.selectedDriverId, allowTypeMismatch: true,
+        note: 'Created and assigned from the admin console',
       });
-      const dealId = dealDocRef.id;
-
-      // 4. driver assigned_jobs
-      await addDoc(collection(this.firestore, 'users', this.selectedDriverId, 'assigned_jobs'), {
-        assignedAt: serverTimestamp(),
-        category: 'eco',
-        orderId, dealId,
-        status: 'accepted',
-        distanceToPickup: distanceToPickup || 0
-      });
-
-      // 5. notify driver
-      const notifTitle = 'New job assigned';
-      const notifBody = `You've been assigned an order (#${orderId.slice(0, 8)}) at ${this.pickupName}. Pickup is ${distanceToPickup} km away.`;
-      try {
-        await this.notificationService.sendUserNotification(this.selectedDriverId, notifTitle, notifBody);
-      } catch (nErr) {
-        console.warn('FCM dispatch warning:', nErr);
-      }
-      this.crossTabSyncService.notifyNotificationSent(this.selectedDriverId, notifTitle, notifBody);
+      const dealId = res.dealId;
 
       this.successOrderInfo = { orderId, driverName, distanceToPickup, stopIds, dealId };
       toastSuccess('Order dispatched');

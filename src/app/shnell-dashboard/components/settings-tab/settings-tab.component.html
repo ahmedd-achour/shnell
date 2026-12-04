@@ -41,38 +41,68 @@
       </div>
     </div>
 
-    <!-- ============ CLIENT APP SERVICES ============ -->
+    <!-- ============ CLIENT APP SERVICES, PER COUNTRY ============ -->
     <div class="col-12">
       <div class="card dashboard-card">
         <div class="card-header d-flex justify-content-between align-items-center">
-          <h6 class="mb-0 fw-bold"><i class="bi bi-grid-3x3-gap-fill me-2 text-brand"></i>Client app services</h6>
-          <code class="fs-9 text-muted">settings/config.client_services</code>
+          <h6 class="mb-0 fw-bold"><i class="bi bi-grid-3x3-gap-fill me-2 text-brand"></i>Client app services per country</h6>
+          <code class="fs-9 text-muted">settings/config.client_services_by_country</code>
         </div>
         <div class="card-body">
           <div class="fs-8 text-muted mb-3">
-            The services on the client app's home screen. A switch applies <b>at once</b> to every open app, no update
-            needed: a closed service disappears from the row, and the server refuses its quotes (older apps too).
-            With a single service open, the row is hidden. At least one service stays open.
+            Which services customers can book, <b>country by country</b> (the trip's country). By default only
+            <b>Marchandises</b> is open. A switch applies <b>at once</b> to every open app, no update needed: a closed
+            service disappears from the home row and the server refuses its quotes in that country (older apps too).
+            At least one service stays open in each country.
           </div>
-          <div class="row g-3">
-            <div class="col-12 col-md-4" *ngFor="let s of clientServiceList">
-              <div class="service-toggle d-flex align-items-center gap-3" [class.service-toggle--off]="!clientServices[s.id]">
-                <img [src]="s.image" [alt]="s.label" class="service-toggle__img" />
-                <div class="flex-grow-1 min-w-0">
-                  <div class="fw-bold">{{ s.label }}</div>
-                  <div class="fs-9 text-muted">{{ s.hint }}</div>
-                </div>
-                <div class="form-check form-switch m-0 flex-shrink-0">
-                  <input #sw class="form-check-input" type="checkbox" role="switch" [id]="'svc_' + s.id"
-                         [checked]="clientServices[s.id]" [disabled]="savingService !== null"
-                         (change)="toggleClientService(s.id, sw.checked, sw)" />
-                  <label class="form-check-label fs-8 fw-bold" [for]="'svc_' + s.id" [class.text-success]="clientServices[s.id]">
-                    <span *ngIf="savingService === s.id" class="spinner-border spinner-border-sm me-1"></span>
-                    {{ clientServices[s.id] ? 'OPEN' : 'CLOSED' }}
-                  </label>
-                </div>
-              </div>
-            </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-2">
+              <thead>
+                <tr>
+                  <th class="fs-8">Country</th>
+                  <th class="fs-8" *ngFor="let s of clientServiceList">
+                    <img [src]="s.image" [alt]="s.label" class="service-toggle__img me-1" style="width:28px;height:28px" />{{ s.label }}
+                  </th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let cc of serviceCountries">
+                  <td class="fw-bold">{{ cc }}</td>
+                  <td *ngFor="let s of clientServiceList">
+                    <div class="form-check form-switch m-0">
+                      <input #sw class="form-check-input" type="checkbox" role="switch" [id]="'svc_' + cc + '_' + s.id"
+                             [checked]="isServiceOpen(cc, s.id)" [disabled]="savingService !== null"
+                             (change)="toggleClientService(cc, s.id, sw.checked, sw)" />
+                      <label class="form-check-label fs-8 fw-bold" [for]="'svc_' + cc + '_' + s.id" [class.text-success]="isServiceOpen(cc, s.id)">
+                        <span *ngIf="savingService === cc + '_' + s.id" class="spinner-border spinner-border-sm me-1"></span>
+                        {{ isServiceOpen(cc, s.id) ? 'OPEN' : 'CLOSED' }}
+                      </label>
+                    </div>
+                  </td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-outline-secondary" [disabled]="savingService !== null"
+                            (click)="removeServiceCountry(cc)" title="Back to the default: freight only">
+                      <i class="bi bi-arrow-counterclockwise"></i>
+                    </button>
+                  </td>
+                </tr>
+                <tr class="text-muted">
+                  <td class="fs-8">Any other country</td>
+                  <td *ngFor="let s of clientServiceList" class="fs-8 fw-bold" [class.text-success]="serviceDefaults[s.id]">
+                    {{ serviceDefaults[s.id] ? 'OPEN' : 'CLOSED' }}
+                  </td>
+                  <td class="fs-9 text-end">default</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="d-flex gap-2 align-items-center" style="max-width: 360px">
+            <input class="form-control form-control-sm" maxlength="2" placeholder="Country code, e.g. TN"
+                   [(ngModel)]="newServiceCountry" [ngModelOptions]="{standalone: true}" (keyup.enter)="addServiceCountry()" />
+            <button class="btn btn-sm btn-brand text-nowrap" [disabled]="savingService !== null" (click)="addServiceCountry()">
+              <i class="bi bi-plus-lg me-1"></i>Add country
+            </button>
           </div>
         </div>
       </div>
@@ -96,7 +126,7 @@
               </div>
               <div class="fs-8 text-muted">
                 The offers limit how many <b>own drivers</b> a company can have. While this is <b>off</b>, every company is free
-                and gets the largest limit. When on, each company is held to the offer you give it in <b>Account 360</b>
+                and gets the largest limit. When on, each company is held to the offer you give it on <b>their account page</b>
                 (default Gratuite). Nothing is charged automatically: collect the fee, then set the offer.
                 Trips on the Shnell network are never affected.
               </div>
@@ -127,6 +157,36 @@
               </div>
             </div>
           </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ WHATSAPP PHONE VERIFICATION (emergency switch) ============ -->
+    <div class="col-12">
+      <div class="card dashboard-card" [class.border-warning]="!phoneVerificationEnabled">
+        <div class="card-body d-flex justify-content-between align-items-start gap-3">
+          <div>
+            <div class="fw-bold"><i class="bi bi-whatsapp text-success me-1"></i>WhatsApp phone verification</div>
+            <div class="fs-8 text-muted">
+              <b>ON</b>: new users confirm their number with a 6-digit WhatsApp code.<br />
+              <b>ON</b> also asks every account that never verified (old app versions) for the code.<br />
+              <b>OFF</b>: if WhatsApp has a problem, switch it off — nobody is asked for a code, so sign-ups and work
+              never stop. When you switch it back on, unverified users are asked for the code at their next opening.
+              Saved immediately.
+            </div>
+            <div *ngIf="!phoneVerificationEnabled" class="fs-8 text-warning fw-bold mt-2">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i>Verification is paused: phone numbers are not checked.
+            </div>
+          </div>
+          <div class="form-check form-switch m-0 flex-shrink-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="phoneVerifSwitch"
+                   [checked]="phoneVerificationEnabled" [disabled]="savingPhoneVerification"
+                   (change)="setPhoneVerification($any($event.target).checked)" />
+            <label class="form-check-label fs-8 fw-bold" for="phoneVerifSwitch"
+                   [class.text-success]="phoneVerificationEnabled" [class.text-warning]="!phoneVerificationEnabled">
+              {{ phoneVerificationEnabled ? 'ON' : 'OFF' }}
+            </label>
+          </div>
         </div>
       </div>
     </div>
@@ -224,7 +284,7 @@
                       <div class="fw-bold"><i class="bi bi-slash-circle text-danger me-1"></i>Automatic driver suspensions</div>
                       <div class="fs-8 text-muted">
                         When on, drivers who cancel too often are suspended in the app (6 h, then doubling). When off, cancellations
-                        are still recorded but nobody is suspended or sees a suspension. Manual bans from Account 360 always apply.
+                        are still recorded but nobody is suspended or sees a suspension. Bans you set on an account page always apply.
                       </div>
                     </div>
                     <div class="form-check form-switch m-0 flex-shrink-0">
@@ -277,10 +337,6 @@
                 <input type="text" class="form-control form-control-sm" formControlName="currency_symbol" placeholder="DT" />
               </div>
               <div class="col-6">
-                <label class="form-label fs-8">Commission (0.15 = 15%)</label>
-                <input type="number" step="0.01" class="form-control form-control-sm" formControlName="commission_percentage" />
-              </div>
-              <div class="col-6">
                 <label class="form-label fs-8">Stop fee</label>
                 <input type="number" step="0.1" class="form-control form-control-sm" formControlName="stop_fee" />
               </div>
@@ -305,6 +361,57 @@
               </button>
             </div>
           </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ COMMISSION (per country) ============ -->
+    <div class="col-12 col-xl-6">
+      <div class="card dashboard-card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-percent me-2 text-brand"></i>Commission</h6>
+          <code class="fs-9 text-muted">settings/config</code>
+        </div>
+        <div class="card-body">
+          <p class="fs-8 text-muted mb-3">
+            Shnell takes <b>percent × trip price + fixed fee</b> from the driver's wallet when a trip ends,
+            in the trip's currency. Example: 15 % + 1 EUR on a 100 EUR trip = 16 EUR.
+            Countries not listed use the default percent with no fixed fee.
+          </p>
+          <div class="row g-2 align-items-end mb-3">
+            <div class="col-6">
+              <label class="form-label fs-8">Default commission (%)</label>
+              <input type="number" step="0.1" min="0" max="100" class="form-control form-control-sm"
+                     [(ngModel)]="commissionDefaultPct" (ngModelChange)="markCommissionDirty()" />
+            </div>
+            <div class="col-6 fs-9 text-muted">Applies to every country without its own line.</div>
+          </div>
+          <table class="table table-sm align-middle fs-8 mb-2">
+            <thead>
+              <tr><th>Country</th><th>Percent (%)</th><th>Fixed fee <span class="text-muted">(local currency)</span></th><th>On a 100 trip</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let r of commissionRows; let i = index">
+                <td><input type="text" maxlength="2" class="form-control form-control-sm text-uppercase" style="width:70px"
+                           [(ngModel)]="r.countryCode" (ngModelChange)="markCommissionDirty()" placeholder="TN" /></td>
+                <td><input type="number" step="0.1" min="0" max="100" class="form-control form-control-sm" style="width:90px"
+                           [(ngModel)]="r.percent" (ngModelChange)="markCommissionDirty()" /></td>
+                <td><input type="number" step="0.01" min="0" class="form-control form-control-sm" style="width:100px"
+                           [(ngModel)]="r.fixed" (ngModelChange)="markCommissionDirty()" /></td>
+                <td class="fw-bold">{{ commissionExample(r) }}</td>
+                <td><button type="button" class="btn btn-sm btn-link text-danger p-0" (click)="removeCommissionRow(i)"><i class="bi bi-trash"></i></button></td>
+              </tr>
+              <tr *ngIf="!commissionRows.length"><td colspan="5" class="text-muted">No country override: every country pays {{ commissionDefaultPct }} % + 0.</td></tr>
+            </tbody>
+          </table>
+          <div class="text-danger fs-9 mb-2" *ngIf="commissionError() as e">{{ e }}</div>
+          <div class="d-flex justify-content-between">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" (click)="addCommissionRow()"><i class="bi bi-plus"></i> Add a country</button>
+            <button type="button" class="btn btn-sm btn-saas-primary rounded-pill px-4" (click)="saveCommission()" [disabled]="savingCommission || !!commissionError()">
+              <span *ngIf="savingCommission" class="spinner-border spinner-border-sm me-2"></span>
+              <i *ngIf="!savingCommission" class="bi bi-save me-1"></i>Save commission
+            </button>
+          </div>
         </div>
       </div>
     </div>

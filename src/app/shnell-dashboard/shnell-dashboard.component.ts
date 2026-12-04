@@ -22,16 +22,17 @@ import { AdminHubService } from './services/admin-hub.service';
 import { AttentionStripComponent } from './components/attention-strip/attention-strip.component';
 import { SettingsTabComponent } from './components/settings-tab/settings-tab.component';
 import { DispatchOrderTabComponent } from './components/dispatch-order-tab/dispatch-order-tab.component';
-import { DispatchCenterTabComponent } from './components/dispatch-center-tab/dispatch-center-tab.component';
+import { UnmatchedOrdersTabComponent } from './components/unmatched-orders-tab/unmatched-orders-tab.component';
 import { AssistantTabComponent } from './components/assistant-tab/assistant-tab.component';
 import { BusinessRequestsTabComponent } from './components/business-requests-tab/business-requests-tab.component';
 
+import { adminPage } from './admin-pages';
 import { VerificationsTabComponent } from './components/verifications-tab/verifications-tab.component';
 
-export type DashboardTab = 'overview' | 'users' | 'vehicles' | 'verifications' | 'deals' | 'live-map' | 'account' | 'settings' | 'notifications' | 'dispatch-order' | 'dispatch-center' | 'finance' | 'activity' | 'alerts' | 'assistant' | 'business';
+export type DashboardTab = 'overview' | 'users' | 'vehicles' | 'verifications' | 'deals' | 'live-map' | 'account' | 'settings' | 'notifications' | 'dispatch-order' | 'unmatched' | 'finance' | 'activity' | 'alerts' | 'assistant' | 'business';
 
 const TABS: DashboardTab[] = ['overview', 'users', 'vehicles', 'verifications', 'deals', 'live-map', 'account', 'settings',
-  'notifications', 'dispatch-order', 'dispatch-center', 'finance', 'activity', 'alerts', 'assistant', 'business'];
+  'notifications', 'dispatch-order', 'unmatched', 'finance', 'activity', 'alerts', 'assistant', 'business'];
 
 @Component({
   selector: 'app-shnell-dashboard',
@@ -53,7 +54,7 @@ const TABS: DashboardTab[] = ['overview', 'users', 'vehicles', 'verifications', 
     AttentionStripComponent,
     SettingsTabComponent,
     DispatchOrderTabComponent,
-    DispatchCenterTabComponent,
+    UnmatchedOrdersTabComponent,
     AssistantTabComponent,
     BusinessRequestsTabComponent
   ],
@@ -89,30 +90,20 @@ export class ShnellDashboardComponent implements OnInit, OnDestroy {
   liveToastMessage: string | null = null;
   toastTimeout: any = null;
 
-  private readonly tabMeta: Record<string, { label: string; icon: string }> = {
-    'overview':       { label: 'Overview & Analytics',  icon: 'bi-grid-1x2-fill' },
-    'users':          { label: 'Users & Drivers',       icon: 'bi-people-fill' },
-    'verifications':  { label: 'Driver Verifications',  icon: 'bi-person-vcard' },
-    'vehicles':       { label: 'Fleet Applications',    icon: 'bi-truck' },
-    'deals':          { label: 'Orders & Deals',        icon: 'bi-receipt' },
-    'live-map':       { label: 'Realtime Map',          icon: 'bi-geo-alt-fill' },
-    'account':        { label: 'Account 360',           icon: 'bi-person-badge-fill' },
-    'finance':        { label: 'Finance & Ledger',      icon: 'bi-bank' },
-    'activity':       { label: 'Activity Log',          icon: 'bi-journal-text' },
-    'alerts':         { label: 'Alerts',                icon: 'bi-bell-fill' },
-    'settings':       { label: 'App Config',            icon: 'bi-gear-wide-connected' },
-    'notifications':  { label: 'FCM Notifications',     icon: 'bi-bell-fill' },
-    'dispatch-order': { label: 'Assign Order',          icon: 'bi-send-plus-fill' },
-    'dispatch-center': { label: 'Dispatch Center',      icon: 'bi-signpost-split-fill' },
-    'assistant':      { label: 'AI Assistant',          icon: 'bi-stars' },
-    'business':       { label: 'Business Requests',     icon: 'bi-building-add' },
-  };
+
+
+  /** ?tab=unmatched&order=ID (from an alert): that order is selected. */
+  focusOrderId: string | null = null;
 
   get activeTabLabel(): string {
-    return this.tabMeta[this.activeTab]?.label ?? this.activeTab.replace('-', ' ');
+    return adminPage(this.activeTab)?.label ?? this.activeTab.replace('-', ' ');
   }
   get activeTabIcon(): string {
-    return this.tabMeta[this.activeTab]?.icon ?? 'bi-grid-1x2-fill';
+    return adminPage(this.activeTab)?.icon ?? 'bi-house-door-fill';
+  }
+  /** One line under the title: what this page is for. */
+  get activeTabHelp(): string {
+    return adminPage(this.activeTab)?.help ?? '';
   }
 
   constructor(
@@ -136,8 +127,12 @@ export class ShnellDashboardComponent implements OnInit, OnDestroy {
 
   private checkQueryParams(): void {
     this.route.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
-      // 'driver-profile' is the old name of Account 360 (bookmarks keep working).
-      const tab = params['tab'] === 'driver-profile' ? 'account' : params['tab'];
+      // Old names (bookmarks keep working): 'driver-profile' is Account 360;
+      // the retired Dispatch Center (company missions) and Expired Orders page
+      // are the Unmatched Orders tab.
+      const legacy: Record<string, string> = { 'driver-profile': 'account', 'dispatch-center': 'unmatched', 'expired-orders': 'unmatched' };
+      const tab = legacy[params['tab']] || params['tab'];
+      this.focusOrderId = params['order'] || null;
       if (tab && TABS.includes(tab)) {
         this.activeTab = tab as DashboardTab;
       }

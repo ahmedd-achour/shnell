@@ -1,0 +1,89 @@
+<div class="hub-card">
+  <div class="hub-card__body hub-toolbar">
+    <div class="hub-seg">
+      <button [class.on]="view === 'all'" (click)="view = 'all'">All<span class="n">{{ count('all') }}</span></button>
+      <button [class.on]="view === 'open'" (click)="view = 'open'">Searching<span class="n">{{ count('open') }}</span></button>
+      <button [class.on]="view === 'expired'" (click)="view = 'expired'">Expired<span class="n">{{ count('expired') }}</span></button>
+    </div>
+    <input class="hub-input hub-input--search" placeholder="Order, pickup, customer, vehicle…" [(ngModel)]="search" />
+  </div>
+  <div class="hub-table-wrap">
+    <table class="hub-table">
+      <thead>
+        <tr><th>Order</th><th>State</th><th>Customer</th><th>Pickup</th><th>Vehicle</th><th>Price</th><th>Age</th><th></th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of filtered" [style.background]="selected?.id === r.id ? 'var(--sh-amber-50, #fff8e6)' : null">
+          <td class="hub-mono">{{ short(r.id) }}<span *ngIf="r.administrative" class="hub-tag tone-info ms-1">admin</span></td>
+          <td>
+            <span class="hub-tag" [ngClass]="r.kind === 'expired' ? 'tone-danger' : 'tone-warning'">
+              {{ r.kind === 'expired' ? 'Expired' : 'Searching' }}
+            </span>
+          </td>
+          <td><a class="hub-link" *ngIf="r.clientId && r.clientId !== 'ADMIN_CONSOLE'" (click)="openAccount.emit(r.clientId)">{{ name(r.clientId) }}</a>
+              <span *ngIf="!r.clientId || r.clientId === 'ADMIN_CONSOLE'" class="hub-dim">{{ name(r.clientId) }}</span></td>
+          <td>{{ r.pickup }} <span class="hub-dim">· {{ r.stops }} stop(s) · {{ r.country }}</span></td>
+          <td>{{ r.vehicleType }}</td>
+          <td>{{ r.price | number:'1.0-2' }} {{ r.currency }}</td>
+          <td [title]="(r.createdMs | date:'dd MMM yyyy, HH:mm') || ''">{{ ageLabel(r.createdMs) }}</td>
+          <td class="text-end text-nowrap">
+            <button class="hub-btn hub-btn--sm hub-btn--primary" (click)="select(r)"><i class="bi bi-person-plus"></i> Find drivers</button>
+            <button *ngIf="r.kind === 'open'" class="hub-btn hub-btn--sm" [disabled]="busy === r.id" (click)="retry(r)" title="Restart the search"><i class="bi bi-arrow-repeat"></i></button>
+            <button class="hub-btn hub-btn--sm hub-btn--danger" [disabled]="busy === r.id" (click)="cancel(r)" title="Cancel the order"><i class="bi bi-x-octagon"></i></button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="hub-empty" *ngIf="loading"><span class="spinner-border spinner-border-sm"></span> Loading orders…</div>
+    <div class="hub-empty" *ngIf="!loading && !filtered.length"><i class="bi bi-check2-circle"></i> No unmatched order.</div>
+  </div>
+</div>
+
+<div class="hub-card" *ngIf="selected">
+  <div class="hub-card__body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <div>
+        <b>Drivers for order <span class="hub-mono">{{ short(selected.id) }}</span></b>
+        <span class="hub-dim"> · {{ selected.vehicleType }} · {{ selected.pickup }}</span>
+      </div>
+      <div class="hub-toolbar">
+        <label class="hub-dim fs-8">Radius</label>
+        <select class="hub-select" [(ngModel)]="radiusKm" (change)="loadCandidates()">
+          <option [ngValue]="10">10 km</option><option [ngValue]="30">30 km</option>
+          <option [ngValue]="60">60 km</option><option [ngValue]="150">150 km</option>
+        </select>
+        <label class="hub-dim fs-8">Price</label>
+        <input class="hub-input" type="number" min="0" style="width:110px" [placeholder]="selected.price + ' ' + selected.currency" [(ngModel)]="priceOverride" />
+        <button class="hub-btn hub-btn--sm" (click)="close()"><i class="bi bi-x-lg"></i></button>
+      </div>
+    </div>
+    <div class="hub-empty" *ngIf="loadingCandidates"><span class="spinner-border spinner-border-sm"></span> Ranking drivers near the pickup…</div>
+    <div class="hub-empty" *ngIf="!loadingCandidates && candidates && !candidates.candidates.length">No driver within {{ candidates.radiusKm }} km. Try a larger radius.</div>
+    <div class="hub-table-wrap" *ngIf="candidates?.candidates?.length">
+      <table class="hub-table">
+        <thead><tr><th>Driver</th><th>Distance</th><th>Status</th><th>Vehicles</th><th>Rating</th><th>Balance</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let c of candidates!.candidates" [style.opacity]="c.banned ? .5 : 1">
+            <td><a class="hub-link" (click)="openAccount.emit(c.driverId)">{{ c.name }}</a>
+                <span class="hub-tag tone-info ms-1" *ngIf="c.bidAmount !== null">bid {{ c.bidAmount }}</span></td>
+            <td>{{ c.distanceKm }} km</td>
+            <td>
+              <span class="hub-tag" [ngClass]="c.online ? 'tone-success' : 'tone-muted'">{{ c.online ? 'online' : 'offline' }}</span>
+              <span class="hub-tag tone-warning ms-1" *ngIf="c.activeTrips">{{ c.activeTrips }} trip(s)</span>
+              <span class="hub-tag tone-warning ms-1" *ngIf="staleLabel(c) as s">{{ s }}</span>
+              <span class="hub-tag tone-danger ms-1" *ngIf="c.banned">banned</span>
+            </td>
+            <td [class.text-danger]="!c.typeMatch">{{ c.approvedTypes.join(', ') || 'none approved' }}</td>
+            <td>{{ c.rating ? (c.rating | number:'1.1-1') + ' ★ (' + c.ratingCount + ')' : '—' }} <span class="hub-dim">· {{ c.completedTrips }} trips</span></td>
+            <td [class.text-danger]="c.balance < 0">{{ c.balance | number:'1.0-2' }} {{ c.currencyCode }}</td>
+            <td class="text-end">
+              <button class="hub-btn hub-btn--sm hub-btn--success" [disabled]="busy !== null || c.banned || !c.approvedTypes.length" (click)="assign(c)">
+                <span *ngIf="busy === c.driverId" class="spinner-border spinner-border-sm"></span><i *ngIf="busy !== c.driverId" class="bi bi-check2"></i> Assign
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

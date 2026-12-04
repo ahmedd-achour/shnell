@@ -12,7 +12,7 @@
       </button>
       <div class="brand-text cursor-pointer" *ngIf="!sidebarCollapsed" (click)="navigate({path: 'home-admin'})">
         <span class="brand-name">SHNELL</span>
-        <span class="brand-tag">FLEET OS</span>
+        <span class="brand-tag">Admin</span>
       </div>
     </div>
 
@@ -78,7 +78,7 @@
 
         <div class="topbar-search d-none d-md-flex align-items-center" *ngIf="user?.role === 'admin'">
           <i class="bi bi-search search-icon"></i>
-          <input #searchBox type="text" class="search-input" placeholder="Search accounts or pages…"
+          <input #searchBox type="text" class="search-input" placeholder="Find a person, phone, email or page…"
                  [(ngModel)]="searchQuery" (focus)="searchOpen = true" (keydown)="onSearchKey($event)"
                  aria-label="Search accounts and pages" autocomplete="off">
           <kbd class="search-kbd">Ctrl K</kbd>
@@ -87,7 +87,7 @@
                     [class.on]="i === searchIndex" (mouseenter)="searchIndex = i" (click)="pick(h)">
               <i class="bi" [ngClass]="h.icon"></i>
               <span class="search-hit__main"><span class="search-hit__label">{{ h.label }}</span><span class="search-hit__sub">{{ h.sub }}</span></span>
-              <span class="search-hit__kind">{{ h.kind === 'account' ? 'Open 360' : 'Go to' }}</span>
+              <span class="search-hit__kind">{{ h.kind === 'account' ? 'Open account' : 'Go to page' }}</span>
             </button>
             <div class="search-empty" *ngIf="!searchHits.length">No account or page matches “{{ searchQuery }}”.</div>
           </div>
@@ -95,11 +95,6 @@
       </div>
 
       <div class="d-flex align-items-center gap-3">
-        <!-- Telemetry Live Status -->
-        <div class="live-status-pill d-none d-sm-flex align-items-center gap-2 px-3 py-1 rounded-pill">
-          <span class="live-pulse-dot"></span>
-          <span class="fs-8 fw-semibold text-emerald">SYSTEM ONLINE</span>
-        </div>
 
         <!-- Alerts bell: open incidents + recharges waiting for approval -->
         <div class="bell-wrap position-relative" *ngIf="user?.role === 'admin'">
@@ -115,7 +110,7 @@
             </div>
             <button type="button" class="bell-item bell-item--warn" *ngIf="pendingRecharges.length" (click)="goTab('finance')">
               <i class="bi bi-shield-lock"></i>
-              <span><b>{{ pendingRecharges.length }} recharge(s) to approve</b><small>Maker–checker: needs a second admin</small></span>
+              <span><b>{{ pendingRecharges.length }} recharge(s) to approve</b><small>A second admin must approve each top-up</small></span>
             </button>
             <button type="button" class="bell-item" *ngFor="let a of openAlerts.slice(0, 6)" (click)="goTab('alerts')"
                     [class.bell-item--crit]="a.severity === 'critical'" [class.bell-item--warn]="a.severity === 'warning'">
@@ -123,7 +118,7 @@
               <span><b>{{ a.title }}</b><small>{{ toMillis(a.lastAt || a.createdAt) | date:'dd MMM, HH:mm' }}<ng-container *ngIf="a.count > 1"> · ×{{ a.count }}</ng-container></small></span>
             </button>
             <div class="bell-empty" *ngIf="!bellCount && !pendingRecharges.length"><i class="bi bi-check2-circle"></i> All clear</div>
-            <button type="button" class="bell-pop__foot" (click)="goTab('alerts')">Open the alerts center <i class="bi bi-arrow-right"></i></button>
+            <button type="button" class="bell-pop__foot" (click)="goTab('alerts')">See all to-dos <i class="bi bi-arrow-right"></i></button>
           </div>
         </div>
 

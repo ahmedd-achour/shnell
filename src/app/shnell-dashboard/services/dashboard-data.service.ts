@@ -19,6 +19,7 @@ import {
 } from '@angular/fire/firestore';
 import { Database, ref, onValue } from '@angular/fire/database';
 import { Functions, httpsCallable } from '@angular/fire/functions';
+import { Auth } from '@angular/fire/auth';
 import { withLicenseUrls } from '../../../Models/driver_verification';
 import { Observable, BehaviorSubject, of, combineLatest } from 'rxjs';
 import { map, startWith, catchError, switchMap, tap, shareReplay } from 'rxjs/operators';
@@ -89,9 +90,13 @@ export class DashboardDataService {
   private firestore = inject(Firestore);
   private functions = inject(Functions);
   private database = inject(Database);
+  private auth = inject(Auth);
   private zone = inject(NgZone);
 
   private driverLocations$ = new BehaviorSubject<DriverRTDBLocation[]>([]);
+  /** null = positions readable; else why the live map is empty. */
+  readonly locationsError$ = new BehaviorSubject<string | null>(null);
+  private accessRepairTried = false;
 
   constructor() {
     this.initRTDBListener();
@@ -151,9 +156,27 @@ export class DashboardDataService {
           });
         });
 
+        if (this.locationsError$.value) this.zone.run(() => this.locationsError$.next(null));
         publish(parsed);
-      }, (error) => {
+      }, async (error: any) => {
         console.error('RTDB locations error:', error);
+        const denied = /permission/i.test(String(error?.code || error?.message || ''));
+        // Admins made before the role was mirrored lack the RTDB marker:
+        // ask the server to add it (from the Firestore role), then listen again.
+        if (denied && !this.accessRepairTried) {
+          this.accessRepairTried = true;
+          try {
+            const res: any = (await httpsCallable(this.functions, 'ensureAdminAccess')({})).data;
+            if (res?.refreshToken) await this.auth.currentUser?.getIdToken(true);
+            this.listenToLocations(publish);
+            return;
+          } catch (e) {
+            console.error('ensureAdminAccess failed:', e);
+          }
+        }
+        this.zone.run(() => this.locationsError$.next(denied
+          ? 'This account is not allowed to read live positions. Check that it has the admin role.'
+          : 'Live positions could not be loaded. Reload the page to try again.'));
       });
     } catch (e) {
       console.warn('RTDB not connected or unavailable:', e);
@@ -429,62 +452,6 @@ export class DashboardDataService {
   }
 
   
-  async assignDriverToOrder(orderId: string, driverId: string, userId: string): Promise<void> {
-    try {
-      const orderRef = doc(this.firestore, 'orders', orderId);
-      await updateDoc(orderRef, { isAccepted: true });
-
-      const dealRef = doc(collection(this.firestore, 'deals'));
-      await setDoc(dealRef, {
-        idOrder: orderId,
-        idDriver: driverId,
-        idUser: userId,
-        status: 'accepted',
-        // onDealLifecycle pushes "job assigned" to the driver and "driver
-        // found" to the customer (notifications/ is the device registry only).
-        assignedBy: 'admin',
-        timestamp: serverTimestamp()
-      });
-    } catch (e) {
-      console.error('Failed to assign driver:', e);
-      throw e;
-    }
-  }
-
-  /** Fetches specific stop docs by id (one-shot, not realtime) — used by the dispatch
-   *  center to load only the stops belonging to the order being dispatched, instead of
-   *  subscribing to the whole `stops` collection. */
-  async getStopsByIds(ids: string[]): Promise<DropOffData[]> {
-    const docs = await Promise.all(ids.map(id => getDoc(doc(this.firestore, 'stops', id))));
-    return docs
-      .filter(d => d.exists())
-      .map(d => ({ id: d.id, ...(d.data() as any) })) as DropOffData[];
-  }
-
-  /** One-shot company doc lookup (plan/commissionRate) — used to price a mission per the
-   *  owning company's PAYG/PRO status instead of always falling back to the global rate. */
-  async getCompanyDoc(companyId: string): Promise<any | null> {
-    const snap = await getDoc(doc(this.firestore, 'companies', companyId));
-    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
-  }
-
-  /** Persists a dispatch-center route optimization: reorders `orders/{orderId}.stops`
-   *  and writes each stop's `sequence` so the driver app receives the correct order (spec §7). */
-  async applyRouteSequence(orderId: string, orderedStopIds: string[]): Promise<void> {
-    const batch = writeBatch(this.firestore);
-    batch.update(doc(this.firestore, 'orders', orderId), { stops: orderedStopIds });
-    orderedStopIds.forEach((stopId, index) => {
-      batch.update(doc(this.firestore, 'stops', stopId), { sequence: index });
-    });
-    await batch.commit();
-  }
-
-  async softDeleteOrder(orderId: string): Promise<void> {
-    const docRef = doc(this.firestore, `orders/${orderId}`);
-    await updateDoc(docRef, { isAccepted: true });
-  }
-
-
   async toggleUserBan(userId: string, currentBanState: boolean): Promise<boolean> {
     const newBanState = !currentBanState;
     await this.adminCall('adminUpdateAccount', { userId, isBanned: newBanState });
@@ -525,26 +492,41 @@ export class DashboardDataService {
     return (await callable({ requestId, approve })).data;
   }
 
-  async updateUserAccType(userId: string, accType: 'pro' | 'standard' | string): Promise<void> {
+  async updateUserAccType(userId: string, accType: 'pro' | 'eco'): Promise<void> {
     await this.adminCall('adminUpdateAccount', { userId, accType });
   }
 
-  /** Client app home services (settings/config.client_services). The app
-   *  hides a closed one live and quoteTrip refuses it (functions/lib/client_services.js). */
-  async setClientServices(services: Record<'freight' | 'towing' | 'parcel', boolean>): Promise<void> {
-    await this.adminCall('adminSaveSettings', { docId: 'config', data: { client_services: services } });
+  /** Client app services per country (settings/config.client_services_by_country),
+   *  saved as a whole table. The app hides a closed one live and quoteTrip refuses
+   *  it for the trip's country (functions/lib/client_services.js). */
+  async setClientServicesByCountry(table: Record<string, Partial<Record<'freight' | 'towing' | 'parcel', boolean>>>): Promise<void> {
+    await this.adminCall('adminSaveSettings', { docId: 'config', data: { client_services_by_country: table } });
   }
 
   async updateConfigParams(params: {
     version_customer_app?: string;
     version_driver_app?: string;
-    commission_percentage?: number;
     stop_fee?: number;
     return_min_km?: number;
     update_link_customer_app?: string;
     update_link_driver_app?: string;
   }): Promise<void> {
     await this.adminCall('adminSaveSettings', { docId: 'config', data: params });
+  }
+
+  /** Commission: default percent (stored as a fraction) + per-country
+   *  percent and fixed fee (functions/lib/commission.js). The server
+   *  validates both and replaces the country table as a whole. */
+  /** Emergency switch: WhatsApp phone verification on/off (audited server-side). */
+  async setPhoneVerificationEnabled(enabled: boolean): Promise<void> {
+    await this.adminCall('adminSaveSettings', { docId: 'config', data: { phone_verification_enabled: enabled } });
+  }
+
+  async updateCommission(data: {
+    commission_percentage: number;
+    commission_by_country: Record<string, { percent: number; fixed: number }>;
+  }): Promise<void> {
+    await this.adminCall('adminSaveSettings', { docId: 'config', data });
   }
 
   /** Shnell Business offers (own drivers allowed per tier) and the own-fleet commission. */

@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
+import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BehaviorSubject, Subject } from 'rxjs';
@@ -52,7 +53,12 @@ export class AlertsTabComponent implements OnInit, OnDestroy {
   readonly toMillis = toMillis;
   readonly short = short;
 
-  constructor(private hub: AdminHubService) {}
+  constructor(private hub: AdminHubService, private router: Router) {}
+
+  /** Opens that order in Unmatched Orders, with its nearby drivers. */
+  assign(a: any): void {
+    this.router.navigate(['/home-admin'], { queryParams: { tab: 'unmatched', order: a.orderId } });
+  }
 
   ngOnInit(): void {
     this.view$.pipe(

@@ -40,7 +40,7 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
   savingTiers = false;
   readonly bizTierRows = [
     { id: 'free', label: 'Gratuite', hint: 'Default for every company' },
-    { id: 'pro', label: 'Pro', hint: 'Given in Account 360 once paid' },
+    { id: 'pro', label: 'Pro', hint: 'Given on the account page once paid' },
     { id: 'elite', label: 'Elite', hint: 'Above: contact Shnell' },
   ];
   savingStrategic = false;
@@ -49,14 +49,18 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
   demoMode = false;
   savingDemo = false;
 
-  /** Client app home row (settings/config.client_services): live on/off. */
+  /** Client app services PER COUNTRY (settings/config.client_services_by_country,
+   *  functions/lib/client_services.js): by default only freight is open. */
   readonly clientServiceList: { id: ClientServiceId; label: string; hint: string; image: string }[] = [
     { id: 'freight', label: 'Marchandises', hint: 'Truck rental, moving, construction, appliances…', image: 'assets/services/freight.png' },
     { id: 'towing', label: 'Remorquage', hint: 'Breakdown or accident: tow truck only', image: 'assets/services/towing.png' },
     { id: 'parcel', label: 'Colis', hint: 'Parcels: scooter up to large van', image: 'assets/services/parcel.png' },
   ];
-  clientServices: Record<ClientServiceId, boolean> = { freight: true, towing: true, parcel: true };
-  savingService: ClientServiceId | null = null;
+  readonly serviceDefaults: Record<ClientServiceId, boolean> = { freight: true, towing: false, parcel: false };
+  /** {CC: {freight, towing, parcel}} as saved (a value left out = default). */
+  servicesByCountry: Record<string, Partial<Record<ClientServiceId, boolean>>> = {};
+  newServiceCountry = '';
+  savingService: string | null = null;
   vehicleForms: Record<string, FormGroup> = {};
 
   /** Editable rows for the three pricing bands — mirrors `vehiclePricing`'s row-array pattern. */
@@ -64,7 +68,7 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
   stopBands: PricingBand[] = [];
   parcelBands: PricingBand[] = [];
 
-  vehicleTypesList: string[] = ['super_light', 'light', 'medium', 'medium_heavy', 'heavy', 'super_heavy', 'popular', 'tow_truck'];
+  vehicleTypesList: string[] = ['super_light', 'personal_car', 'light', 'medium', 'medium_heavy', 'heavy', 'super_heavy', 'popular', 'tow_truck'];
   vehicleSettingsData: Record<string, VehicleSettings> = {};
 
   /** Per-vehicle, per-country pricing rows, edited in the UI then folded into
@@ -174,31 +178,60 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
     }
   }
 
-  get openServiceCount(): number {
-    return Object.values(this.clientServices).filter(Boolean).length;
+  get serviceCountries(): string[] {
+    return Object.keys(this.servicesByCountry).sort();
   }
 
-  /** Opens / closes one service of the client app, live (no app update). */
-  async toggleClientService(id: ClientServiceId, on: boolean, input: HTMLInputElement): Promise<void> {
-    if (!on && this.openServiceCount <= 1) {
-      input.checked = true;
-      toastError('At least one service must stay open');
-      return;
-    }
-    const next = { ...this.clientServices, [id]: on };
-    this.savingService = id;
+  isServiceOpen(cc: string, id: ClientServiceId): boolean {
+    const v = this.servicesByCountry[cc]?.[id];
+    return typeof v === 'boolean' ? v : this.serviceDefaults[id];
+  }
+
+  private async saveServices(next: Record<string, Partial<Record<ClientServiceId, boolean>>>, busy: string, ok: string): Promise<boolean> {
+    this.savingService = busy;
     try {
-      await this.dashboardDataService.setClientServices(next);
-      this.clientServices = next;
-      const name = this.clientServiceList.find((s) => s.id === id)?.label || id;
-      toastSuccess(on ? `${name} is open in the client app` : `${name} is closed in the client app`);
-    } catch (err) {
+      await this.dashboardDataService.setClientServicesByCountry(next);
+      this.servicesByCountry = next;
+      toastSuccess(ok);
+      return true;
+    } catch (err: any) {
       console.error('Client services error:', err);
-      input.checked = !on;
-      toastError('Failed to update the service');
+      toastError(err?.message || 'Failed to update the services');
+      return false;
     } finally {
       this.savingService = null;
     }
+  }
+
+  /** Opens / closes one service in one country, live (no app update). */
+  async toggleClientService(cc: string, id: ClientServiceId, on: boolean, input: HTMLInputElement): Promise<void> {
+    const row = { ...this.servicesByCountry[cc], [id]: on };
+    const openCount = this.clientServiceList.filter((s) => (typeof row[s.id] === 'boolean' ? row[s.id] : this.serviceDefaults[s.id])).length;
+    if (!openCount) {
+      input.checked = true;
+      toastError(`At least one service must stay open in ${cc}`);
+      return;
+    }
+    const name = this.clientServiceList.find((s) => s.id === id)?.label || id;
+    const done = await this.saveServices({ ...this.servicesByCountry, [cc]: row }, `${cc}_${id}`,
+      on ? `${name} is open in ${cc}` : `${name} is closed in ${cc}`);
+    if (!done) input.checked = !on;
+  }
+
+  async addServiceCountry(): Promise<void> {
+    const cc = this.newServiceCountry.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(cc)) { toastError('Use a 2-letter country code (TN, FR, DZ…)'); return; }
+    if (this.servicesByCountry[cc]) { toastError(`${cc} is already listed`); return; }
+    if (await this.saveServices({ ...this.servicesByCountry, [cc]: { ...this.serviceDefaults } }, `${cc}_add`, `${cc} added: freight only`)) {
+      this.newServiceCountry = '';
+    }
+  }
+
+  /** Back to the default (freight only) for that country. */
+  async removeServiceCountry(cc: string): Promise<void> {
+    const next = { ...this.servicesByCountry };
+    delete next[cc];
+    await this.saveServices(next, `${cc}_remove`, `${cc} is back to the default (freight only)`);
   }
 
   reachStatusClass(status: string): string {
@@ -219,7 +252,6 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
       version_driver_app: ['1.0.0', Validators.required],
       currency_code: ['TND', Validators.required],
       currency_symbol: ['DT', Validators.required],
-      commission_percentage: [0.15, [Validators.required, Validators.min(0), Validators.max(1)]],
       stop_fee: [0.4, [Validators.required, Validators.min(0)]],
       // Shortest return trip and customer leg (functions/lib/returns.js)
       return_min_km: [20, [Validators.required, Validators.min(1), Validators.max(500)]],
@@ -302,21 +334,26 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: ([configDoc, vehiclesDoc, areasDoc, dispatchDoc]) => {
+          if (configDoc && !this.commissionDirty) {
+            this.loadCommission(configDoc);
+          }
+          if (configDoc && !this.savingPhoneVerification) {
+            this.phoneVerificationEnabled = (configDoc as any).phone_verification_enabled !== false;
+          }
           if (configDoc) {
             this.configForm.patchValue({
               version_customer_app: configDoc.version_customer_app || '1.0.0',
               version_driver_app: configDoc.version_driver_app || '1.0.0',
               currency_code: configDoc.currency_code || configDoc.default_currency_code || 'TND',
               currency_symbol: configDoc.currency_symbol || 'DT',
-              commission_percentage: configDoc.commission_percentage ?? 0.15,
               stop_fee: configDoc.stop_fee ?? 0.4,
               return_min_km: configDoc.return_min_km ?? 20,
               update_link_customer_app: configDoc.update_link_customer_app || '',
               update_link_driver_app: configDoc.update_link_driver_app || ''
             });
             this.demoMode = configDoc.demo_mode_enabled === true;
-            const cs = configDoc.client_services || {};
-            this.clientServices = { freight: cs.freight !== false, towing: cs.towing !== false, parcel: cs.parcel !== false };
+            const sbc = configDoc.client_services_by_country;
+            this.servicesByCountry = sbc && typeof sbc === 'object' ? { ...sbc } : {};
             // Don't overwrite what the admin is editing on a live update.
             if (!this.tiersForm.dirty) {
               const bt = configDoc.business_tiers || {};
@@ -423,6 +460,112 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
 
   removeBand(bands: PricingBand[], index: number): void {
     bands.splice(index, 1);
+  }
+
+  // ── Commission: percent + fixed fee, per country (functions/lib/commission.js)
+  //   fee = price × percent / 100 + fixed (fixed in that country's currency)
+  // Default for every country: commissionDefaultPct % + 0. Stored as
+  // settings/config.commission_percentage (a fraction, 0.15, so older driver
+  // apps keep reading it) and commission_by_country {CC: {percent, fixed}}.
+  commissionDefaultPct = 15;
+  commissionRows: { countryCode: string; percent: number | null; fixed: number | null }[] = [];
+  commissionDirty = false;
+  savingCommission = false;
+
+  // ── WhatsApp phone verification switch (settings/config.phone_verification_enabled) ──
+  // Saved the moment it is flipped: it is an emergency switch. OFF = no phone
+  // step in the apps, so a WhatsApp outage never blocks anyone; ON = every
+  // unverified account (old ones included) is asked for the code.
+  phoneVerificationEnabled = true;
+  savingPhoneVerification = false;
+
+  async setPhoneVerification(enabled: boolean): Promise<void> {
+    const previous = this.phoneVerificationEnabled;
+    this.phoneVerificationEnabled = enabled;
+    this.savingPhoneVerification = true;
+    try {
+      await this.dashboardDataService.setPhoneVerificationEnabled(enabled);
+      toastSuccess(enabled ? 'WhatsApp verification is ON' : 'WhatsApp verification is OFF — nobody is asked for a code');
+    } catch (e) {
+      console.error(e);
+      this.phoneVerificationEnabled = previous;
+      toastError('Failed to change WhatsApp verification');
+    } finally {
+      this.savingPhoneVerification = false;
+    }
+  }
+
+  private loadCommission(configDoc: any): void {
+    const p = Number(configDoc.commission_percentage);
+    this.commissionDefaultPct = Number.isFinite(p) && p >= 0 ? (p <= 1 ? Math.round(p * 10000) / 100 : p) : 15;
+    const table = configDoc.commission_by_country || {};
+    this.commissionRows = Object.keys(table).sort().map((cc) => ({
+      countryCode: cc,
+      percent: Number.isFinite(Number(table[cc]?.percent)) ? Number(table[cc].percent) : null,
+      fixed: Number(table[cc]?.fixed) || 0,
+    }));
+  }
+
+  markCommissionDirty(): void { this.commissionDirty = true; }
+
+  addCommissionRow(): void {
+    this.commissionRows.push({ countryCode: '', percent: this.commissionDefaultPct, fixed: 0 });
+    this.commissionDirty = true;
+  }
+
+  removeCommissionRow(i: number): void {
+    this.commissionRows.splice(i, 1);
+    this.commissionDirty = true;
+  }
+
+  /** Example shown next to a row: Shnell's fee on a 100-unit trip. */
+  commissionExample(row: { percent: number | null; fixed: number | null }): number {
+    const pct = row.percent ?? this.commissionDefaultPct;
+    return Math.round((100 * pct / 100 + (Number(row.fixed) || 0)) * 100) / 100;
+  }
+
+  commissionError(): string | null {
+    const pct = Number(this.commissionDefaultPct);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return 'Default commission must be between 0 and 100 %.';
+    const seen = new Set<string>();
+    for (const r of this.commissionRows) {
+      const cc = String(r.countryCode || '').trim().toUpperCase();
+      if (!/^[A-Z]{2}$/.test(cc)) return 'Each country needs a 2-letter code (TN, FR, DZ…).';
+      if (seen.has(cc)) return `${cc} is listed twice.`;
+      seen.add(cc);
+      const p = r.percent === null || (r.percent as any) === '' ? pct : Number(r.percent);
+      if (!Number.isFinite(p) || p < 0 || p > 100) return `${cc}: percent must be between 0 and 100.`;
+      const fx = Number(r.fixed || 0);
+      if (!Number.isFinite(fx) || fx < 0) return `${cc}: the fixed fee must be 0 or more.`;
+    }
+    return null;
+  }
+
+  async saveCommission(): Promise<void> {
+    const err = this.commissionError();
+    if (err) { toastError(err); return; }
+    this.savingCommission = true;
+    this.clearAlerts();
+    try {
+      const table: Record<string, { percent: number; fixed: number }> = {};
+      for (const r of this.commissionRows) {
+        const cc = r.countryCode.trim().toUpperCase();
+        const p = r.percent === null || (r.percent as any) === '' ? Number(this.commissionDefaultPct) : Number(r.percent);
+        table[cc] = { percent: p, fixed: Number(r.fixed || 0) };
+      }
+      await this.dashboardDataService.updateCommission({
+        commission_percentage: Math.round(Number(this.commissionDefaultPct) * 100) / 10000,
+        commission_by_country: table,
+      });
+      this.commissionDirty = false;
+      this.successMessage = 'Commission saved.';
+      toastSuccess('Commission saved');
+    } catch (e) {
+      console.error('Save commission error:', e);
+      toastError('Failed to save the commission');
+    } finally {
+      this.savingCommission = false;
+    }
   }
 
   async saveGlobalConfig(): Promise<void> {

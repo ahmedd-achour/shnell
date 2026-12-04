@@ -35,7 +35,7 @@
             <h1 class="driver-name mb-0 text-main font-heading fs-2">{{ driver.name }}</h1>
             <span class="status-pill text-uppercase fs-8 fw-bold" [ngClass]="driver.accType === 'pro' ? 'warning' : 'info'">
               <i class="bi" [ngClass]="driver.accType === 'pro' ? 'bi-shield-check me-1' : 'bi-shield me-1'"></i>
-              TIER {{ (driver.accType || 'eco') | uppercase }}
+              TIER {{ driver.accType === 'pro' ? 'PRO' : 'ECO' }}
             </span>
           </div>
           <div class="driver-info-chips d-flex flex-wrap gap-3 fs-8">
@@ -84,9 +84,9 @@
 
       <div class="account-type-box d-flex align-items-center gap-3">
         <span class="label-text text-muted small fw-bold">
-          Statut Abonnement :
+          Type de compte (PRO = déménagements PRO, jusqu'à 100 km) :
           <strong class="text-brand">
-            {{ (driver.accType || 'eco') | uppercase }}
+            {{ driver.accType === 'pro' ? 'PRO' : 'ECO' }}
           </strong>
         </span>
 

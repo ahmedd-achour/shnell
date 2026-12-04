@@ -12,7 +12,7 @@
             {{ driver.isBanned ? 'BANNED' : 'ACTIVE' }}
           </span>
           <span class="badge" [ngClass]="driver.accType === 'pro' ? 'bg-warning text-dark' : 'bg-info'">
-            {{ (driver.accType || 'standard') | uppercase }}
+            {{ driver.accType === 'pro' ? 'PRO' : 'ECO' }}
           </span>
         </div>
         <small class="text-muted font-monospace fs-8">UID: {{ driver.uid || driver.id }}</small>
@@ -78,7 +78,7 @@
 
           <!-- Account Tier (PRO / Standard / Eco) -->
           <div class="mb-3">
-            <label class="text-muted fs-8 fw-semibold d-block mb-1">Account Tier (AccType):</label>
+            <label class="text-muted fs-8 fw-semibold d-block mb-1">Account type (PRO = rung first for PRO moves, up to 100 km):</label>
             <div class="btn-group w-100 btn-group-sm">
               <button
                 class="btn btn-outline-warning"
@@ -87,16 +87,10 @@
                 PRO
               </button>
               <button
-                class="btn btn-outline-info"
-                [class.active]="driver.accType === 'standard' || !driver.accType"
-                (click)="updateAccType('standard')">
-                Standard
-              </button>
-              <button
                 class="btn btn-outline-secondary"
-                [class.active]="driver.accType === 'eco'"
+                [class.active]="driver.accType !== 'pro'"
                 (click)="updateAccType('eco')">
-                Eco
+                ECO
               </button>
             </div>
           </div>

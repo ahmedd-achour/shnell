@@ -1,219 +1,168 @@
-<div class="overview-container">
-  <!-- Top Fleet Intelligence Executive KPI Grid (12 KPI Cards) -->
-  <div class="d-flex align-items-center justify-content-between mb-3">
-    <div>
-      <h4 class="font-heading mb-0 text-white">Fleet Intelligence Telemetry</h4>
-      <small class="text-muted">Real-time performance matrix, revenue calculations & fleet operational status</small>
-    </div>
-    <span class="status-pill success fs-8">
-      <i class="live-dot me-1"></i> Live RTDB Synchronized
-    </span>
-  </div>
-
-  <!-- KPI Grid Row -->
-  <div class="row g-3 mb-4">
-    <div class="col-12 col-sm-6 col-md-4 col-xl-3" *ngFor="let m of metricCards">
-      <div class="card kpi-card h-100 p-3" [ngClass]="'accent-' + m.accent">
-        <div class="d-flex align-items-start justify-content-between mb-2">
-          <div>
-            <span class="text-uppercase fw-bold text-muted fs-8 tracking-wide d-block mb-1">{{ m.label }}</span>
-            <h3 class="fw-bold text-white mb-0 font-outfit">{{ m.value }}</h3>
-          </div>
-          <div class="icon-shape" [ngClass]="'bg-' + m.accent">
-            <i class="bi" [ngClass]="m.icon || 'bi-bar-chart-fill'"></i>
-          </div>
-        </div>
-        <div class="d-flex align-items-center justify-content-between mt-2 pt-2 border-top border-subtle">
-          <small class="text-muted fs-8 text-truncate me-2">{{ m.sub }}</small>
-          <span *ngIf="m.trend" class="trend-badge" [ngClass]="m.trendUp ? 'up' : 'down'">
-            <i class="bi" [ngClass]="m.trendUp ? 'bi-arrow-up-short' : 'bi-arrow-down-short'"></i>{{ m.trend }}
-          </span>
-        </div>
+<div class="ov">
+  <!-- Header + the one filter that drives everything below -->
+  <div class="ov-head">
+    <p class="ov-sub mb-0">Everything below follows the period you pick.</p>
+    <div class="ov-controls">
+      <div class="ov-seg" role="group" aria-label="Period">
+        <button *ngFor="let r of ranges" type="button" [class.on]="range === r.id" (click)="setRange(r.id)">{{ r.label }}</button>
       </div>
+      <button type="button" class="ov-ghost" (click)="toggleTable()" [attr.aria-pressed]="tableView"
+              [title]="tableView ? 'Show charts' : 'Show the numbers as tables'">
+        <i class="bi" [ngClass]="tableView ? 'bi-bar-chart-line' : 'bi-table'"></i>
+        {{ tableView ? 'Charts' : 'Table' }}
+      </button>
     </div>
   </div>
 
-  <!-- Charts Row 1: Financial & Fleet Composition -->
-  <div class="row g-4 mb-4">
-    <!-- Financial Trends Chart with Time Filter -->
-    <div class="col-12 col-lg-8">
-      <div class="card border-0 shadow-sm dashboard-card h-100">
-        <div class="card-header bg-transparent border-bottom border-subtle d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 py-3 px-4">
-          <div>
-            <h5 class="card-title font-heading text-white mb-0 fs-5">Financial Revenue & Gross Volume</h5>
-            <small class="text-muted">Gross transaction volume vs 15% platform net commission earnings</small>
-          </div>
-          <div class="d-flex align-items-center gap-2">
-            <div class="btn-group btn-group-sm rounded-pill p-1 bg-subtle border border-subtle">
-              <button class="btn btn-sm rounded-pill px-3 fs-8" [class.active]="timeRange === 'today'" [class.btn-saas-primary]="timeRange === 'today'" (click)="onTimeRangeChange('today')">Today</button>
-              <button class="btn btn-sm rounded-pill px-3 fs-8" [class.active]="timeRange === '7d'" [class.btn-saas-primary]="timeRange === '7d'" (click)="onTimeRangeChange('7d')">7 Days</button>
-              <button class="btn btn-sm rounded-pill px-3 fs-8" [class.active]="timeRange === '30d'" [class.btn-saas-primary]="timeRange === '30d'" (click)="onTimeRangeChange('30d')">30 Days</button>
-              <button class="btn btn-sm rounded-pill px-3 fs-8" [class.active]="timeRange === '1y'" [class.btn-saas-primary]="timeRange === '1y'" (click)="onTimeRangeChange('1y')">1 Year</button>
-            </div>
-            <button class="btn btn-sm btn-icon-soft" (click)="onQuickNav('deals')" title="Inspect All Orders">
-              <i class="bi bi-arrow-right-short fs-5"></i>
-            </button>
-          </div>
-        </div>
-        <div class="card-body p-4">
-          <div class="chart-wrapper" style="height: 320px;">
-            <canvas #financeChart></canvas>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Fleet Composition Chart -->
-    <div class="col-12 col-lg-4">
-      <div class="card border-0 shadow-sm dashboard-card h-100">
-        <div class="card-header bg-transparent border-bottom border-subtle d-flex justify-content-between align-items-center py-3 px-4">
-          <div>
-            <h5 class="card-title font-heading text-white mb-0 fs-5">Fleet Composition</h5>
-            <small class="text-muted">Vehicle categorization & approval share</small>
-          </div>
-          <button class="btn btn-sm btn-icon-soft" (click)="onQuickNav('vehicles')" title="Manage Fleet Applications">
-            <i class="bi bi-truck text-warning"></i>
-          </button>
-        </div>
-        <div class="card-body p-4 d-flex flex-column justify-content-center">
-          <div class="chart-wrapper" style="height: 250px;">
-            <canvas #fleetChart></canvas>
-          </div>
-        </div>
-      </div>
-    </div>
+  <!-- KPI tiles -->
+  <div class="ov-tiles">
+    <button type="button" class="ov-tile" *ngFor="let t of tiles" (click)="onQuickNav(t.tab)" [title]="'Open ' + (t.tab || '')">
+      <span class="ov-tile__label"><i class="bi" [ngClass]="t.icon"></i>{{ t.label }}</span>
+      <span class="ov-tile__value">{{ t.value }}</span>
+      <span class="ov-tile__sub" [class.good]="t.tone === 'good'" [class.bad]="t.tone === 'bad'">
+        <i *ngIf="t.tone === 'bad'" class="bi bi-exclamation-triangle-fill"></i>{{ t.sub }}
+      </span>
+    </button>
   </div>
 
-  <!-- Row 1.5: Deep Bidding & Pricing Telemetry Charts -->
-  <div class="row g-4 mb-4">
-    <!-- Bids / Truck Types Chart -->
-    <div class="col-12 col-md-4">
-      <div class="card border-0 shadow-sm dashboard-card h-100">
-        <div class="card-header bg-transparent border-bottom border-subtle py-3 px-4 d-flex justify-content-between align-items-center">
-          <div>
-            <h5 class="card-title font-heading text-white mb-0 fs-6"><i class="bi bi-pie-chart-fill me-2 text-info"></i>Bids / Truck Types</h5>
-            <small class="text-muted fs-8">Distribution of bids by vehicle asset type</small>
-          </div>
-          <span class="badge bg-subtle text-info border border-info fs-8">{{ bids.length }} Bids</span>
+  <div class="ov-grid">
+    <!-- Orders by outcome -->
+    <section class="ov-card span-8">
+      <header class="ov-card__head">
+        <div>
+          <h5>Orders by outcome</h5>
+          <p>When orders were placed and what became of them</p>
         </div>
-        <div class="card-body p-4 d-flex flex-column justify-content-center">
-          <div class="chart-wrapper" style="height: 240px;">
-            <canvas #bidsTruckChart></canvas>
-          </div>
+        <button type="button" class="ov-link" (click)="onQuickNav('deals')">Orders &amp; Deals <i class="bi bi-arrow-right-short"></i></button>
+      </header>
+      <ng-container *ngIf="!tableView; else outcomeTable">
+        <div class="ov-plot" *ngIf="hasOutcomes; else noOrders"><canvas #outcomeChart aria-label="Orders by outcome chart" role="img"></canvas></div>
+      </ng-container>
+      <ng-template #outcomeTable>
+        <div class="ov-table-wrap">
+          <table class="ov-table">
+            <thead><tr><th>Period</th><th *ngFor="let o of outcomes" class="num">{{ o.label }}</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let b of buckets; let i = index">
+                <td>{{ b.label }}</td>
+                <td *ngFor="let o of outcomes" class="num">{{ outcomeAt(o.id, i) || '' }}</td>
+              </tr>
+              <tr class="total"><td>Total</td><td *ngFor="let o of outcomes" class="num">{{ outcomeTotals[o.id] }}</td></tr>
+            </tbody>
+          </table>
         </div>
-      </div>
-    </div>
+      </ng-template>
+      <ng-template #noOrders><div class="ov-empty"><i class="bi bi-inbox"></i>No orders placed in this period.</div></ng-template>
+    </section>
 
-    <!-- Avg Bids per Category Chart -->
-    <div class="col-12 col-md-4">
-      <div class="card border-0 shadow-sm dashboard-card h-100">
-        <div class="card-header bg-transparent border-bottom border-subtle py-3 px-4">
-          <h5 class="card-title font-heading text-white mb-0 fs-6"><i class="bi bi-bar-chart-line-fill me-2 text-cyan"></i>Avg Bids / Category</h5>
-          <small class="text-muted fs-8">Average bid valuation (TND) per order category</small>
+    <!-- Fleet -->
+    <section class="ov-card span-4">
+      <header class="ov-card__head">
+        <div>
+          <h5>Fleet by vehicle type</h5>
+          <p>All registered vehicles, today</p>
         </div>
-        <div class="card-body p-4">
-          <div class="chart-wrapper" style="height: 240px;">
-            <canvas #avgBidsCategoryChart></canvas>
-          </div>
+        <button type="button" class="ov-link" (click)="onQuickNav('vehicles')">Vehicles <i class="bi bi-arrow-right-short"></i></button>
+      </header>
+      <ng-container *ngIf="!tableView; else fleetTable">
+        <div class="ov-plot" *ngIf="fleetRows.length; else noFleet"><canvas #fleetChart aria-label="Fleet by vehicle type chart" role="img"></canvas></div>
+      </ng-container>
+      <ng-template #fleetTable>
+        <div class="ov-table-wrap">
+          <table class="ov-table">
+            <thead><tr><th>Type</th><th class="num">Approved</th><th class="num">Waiting / refused</th></tr></thead>
+            <tbody><tr *ngFor="let r of fleetRows"><td>{{ r.type }}</td><td class="num">{{ r.approved }}</td><td class="num">{{ r.pending }}</td></tr></tbody>
+          </table>
         </div>
-      </div>
-    </div>
+      </ng-template>
+      <ng-template #noFleet><div class="ov-empty"><i class="bi bi-truck"></i>No vehicles registered yet.</div></ng-template>
+    </section>
 
-    <!-- Avg Price per 1km per Truck Type Chart -->
-    <div class="col-12 col-md-4">
-      <div class="card border-0 shadow-sm dashboard-card h-100">
-        <div class="card-header bg-transparent border-bottom border-subtle py-3 px-4">
-          <h5 class="card-title font-heading text-white mb-0 fs-6"><i class="bi bi-speedometer2 me-2 text-warning"></i>Avg Price / 1km per Truck</h5>
-          <small class="text-muted fs-8">Distance rate efficiency (TND/km) per truck type</small>
+    <!-- Money -->
+    <section class="ov-card span-8">
+      <header class="ov-card__head">
+        <div>
+          <h5>Trip volume &amp; Shnell earnings</h5>
+          <p>Settled trips from the commission ledger, in {{ currency }}</p>
         </div>
-        <div class="card-body p-4">
-          <div class="chart-wrapper" style="height: 240px;">
-            <canvas #avgPriceKmChart></canvas>
-          </div>
+        <button type="button" class="ov-link" (click)="onQuickNav('finance')">Finance <i class="bi bi-arrow-right-short"></i></button>
+      </header>
+      <ng-container *ngIf="!tableView; else moneyTable">
+        <div class="ov-plot" *ngIf="hasMoney; else noMoney"><canvas #moneyChart aria-label="Trip volume and earnings chart" role="img"></canvas></div>
+      </ng-container>
+      <ng-template #moneyTable>
+        <div class="ov-table-wrap">
+          <table class="ov-table">
+            <thead><tr><th>Period</th><th class="num">Trip volume</th><th class="num">Shnell earnings</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let b of buckets; let i = index">
+                <td>{{ b.label }}</td>
+                <td class="num">{{ grossSeries[i] ? (grossSeries[i] | number:'1.0-0') : '' }}</td>
+                <td class="num">{{ netSeries[i] ? (netSeries[i] | number:'1.0-2') : '' }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-      </div>
-    </div>
-  </div>
+      </ng-template>
+      <ng-template #noMoney><div class="ov-empty"><i class="bi bi-cash-coin"></i>No settled trips in this period.</div></ng-template>
+    </section>
 
-  <!-- Row 2: Status Bar Chart & Top Driver Leaderboard -->
-  <div class="row g-4">
-    <!-- Orders Conversion & Status Chart -->
-    <div class="col-12 col-lg-5">
-      <div class="card border-0 shadow-sm dashboard-card h-100">
-        <div class="card-header bg-transparent border-bottom border-subtle py-3 px-4">
-          <h5 class="card-title font-heading text-white mb-0 fs-5">Order Conversion & Status</h5>
-          <small class="text-muted">Processed orders, active matched deals & pending requests</small>
+    <!-- Price per km -->
+    <section class="ov-card span-4">
+      <header class="ov-card__head">
+        <div>
+          <h5>Average price per km</h5>
+          <p>Delivered trips of the period, by vehicle type</p>
         </div>
-        <div class="card-body p-4">
-          <div class="chart-wrapper" style="height: 270px;">
-            <canvas #orderChart></canvas>
-          </div>
+      </header>
+      <ng-container *ngIf="!tableView; else rateTable">
+        <div class="ov-plot" *ngIf="rateRows.length; else noRate"><canvas #rateChart aria-label="Average price per km chart" role="img"></canvas></div>
+      </ng-container>
+      <ng-template #rateTable>
+        <div class="ov-table-wrap">
+          <table class="ov-table">
+            <thead><tr><th>Type</th><th class="num">{{ currency }}/km</th><th class="num">Trips</th></tr></thead>
+            <tbody><tr *ngFor="let r of rateRows"><td>{{ r.type }}</td><td class="num">{{ r.rate | number:'1.2-2' }}</td><td class="num">{{ r.trips }}</td></tr></tbody>
+          </table>
         </div>
-      </div>
-    </div>
+      </ng-template>
+      <ng-template #noRate><div class="ov-empty"><i class="bi bi-speedometer2"></i>No delivered trips in this period.</div></ng-template>
+    </section>
 
-    <!-- Top Drivers Leaderboard Table -->
-    <div class="col-12 col-lg-7">
-      <div class="card border-0 shadow-sm dashboard-card h-100">
-        <div class="card-header bg-transparent border-bottom border-subtle d-flex justify-content-between align-items-center py-3 px-4">
-          <div>
-            <h5 class="card-title font-heading text-white mb-0 fs-5">Top Performing Drivers</h5>
-            <small class="text-muted">Leaderboard by completed delivery volume & earnings</small>
-          </div>
-          <button class="btn btn-sm btn-outline-info rounded-pill px-3 fs-8" (click)="onQuickNav('users')">
-            <i class="bi bi-person-lines-fill me-1"></i> View All Drivers
-          </button>
+    <!-- Top drivers -->
+    <section class="ov-card span-12">
+      <header class="ov-card__head">
+        <div>
+          <h5>Top drivers</h5>
+          <p>Most deliveries in the period</p>
         </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table  class="table table-dark table-striped table-hover align-middle">
-              <thead>
-                <tr>
-                  <th class="ps-4">Driver Name</th>
-                  <th>Vehicle Type</th>
-                  <th>Completed Deals</th>
-                  <th class="numeric">Ledger Balance</th>
-                  <th class="pe-4 text-end">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let item of topDrivers">
-                  <td class="ps-4">
-                    <div class="d-flex align-items-center">
-                      <div class="avatar-circle-sm me-3">
-                        {{ item.driver.name ? (item.driver.name.charAt(0) | uppercase) : 'D' }}
-                      </div>
-                      <div>
-                        <div class="fw-semibold text-white fs-7">{{ item.driver.name }}</div>
-                        <small class="text-muted fs-8"><i class="bi bi-telephone me-1"></i>{{ item.driver.phone || 'N/A' }}</small>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <span class="badge bg-subtle text-warning border border-warning fs-8">
-                      <i class="bi bi-truck me-1"></i>{{ item.vehicleType }}
-                    </span>
-                  </td>
-                  <td>
-                    <span class="status-pill success fs-8"><i class="bi bi-check-circle-fill me-1"></i>{{ item.dealCount }} deals</span>
-                  </td>
-                  <td class="numeric">
-                    <span *ngFor="let b of walletBalances(item.driver)" class="d-block fw-bold font-mono" [ngClass]="b.amount < 0 ? 'text-danger' : 'text-success'">{{ b.amount | number:'1.2-2' }} {{ b.currency }}</span>
-                  </td>
-                  <td class="pe-4 text-end">
-                    <button class="btn btn-sm btn-saas-primary rounded-pill px-3 fs-8" (click)="onSendNotification(item.driver)">
-                      <i class="bi bi-bell-fill me-1"></i> Notify
-                    </button>
-                  </td>
-                </tr>
-                <tr *ngIf="topDrivers.length === 0">
-                  <td colspan="5" class="text-center py-4 text-muted">No driver records registered.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <button type="button" class="ov-link" (click)="onQuickNav('users')">All drivers <i class="bi bi-arrow-right-short"></i></button>
+      </header>
+      <div class="ov-table-wrap" *ngIf="topDrivers.length; else noDrivers">
+        <table class="ov-table">
+          <thead><tr><th>Driver</th><th>Vehicle</th><th class="num">Deliveries</th><th class="num">Wallet</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let item of topDrivers">
+              <td>
+                <div class="ov-driver">
+                  <span class="ov-avatar">{{ (item.driver.name || 'D').charAt(0) | uppercase }}</span>
+                  <span>
+                    <span class="ov-driver__name">{{ item.driver.name || 'Driver' }}</span>
+                    <span class="ov-driver__phone">{{ item.driver.phone || '' }}</span>
+                  </span>
+                </div>
+              </td>
+              <td>{{ item.vehicleType }}</td>
+              <td class="num strong">{{ item.delivered }}</td>
+              <td class="num">
+                <span *ngFor="let b of walletBalances(item.driver)" class="d-block" [class.neg]="b.amount < 0">{{ b.amount | number:'1.2-2' }} {{ b.currency }}</span>
+              </td>
+              <td class="end"><button type="button" class="ov-ghost sm" (click)="onSendNotification(item.driver)"><i class="bi bi-bell"></i> Notify</button></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-    </div>
+      <ng-template #noDrivers><div class="ov-empty"><i class="bi bi-person"></i>No deliveries in this period.</div></ng-template>
+    </section>
   </div>
 </div>

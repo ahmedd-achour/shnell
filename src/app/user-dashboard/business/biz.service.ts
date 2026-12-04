@@ -68,7 +68,7 @@ async function roadRoute(pts: LatLng[]): Promise<{ km: number; line: number[][] 
   }
 }
 
-const VEHICLE_ORDER =['super_light', 'popular', 'light', 'light_medium', 'medium', 'medium_heavy', 'heavy', 'super_heavy'];
+const VEHICLE_ORDER =['super_light', 'personal_car', 'popular', 'light', 'light_medium', 'medium', 'medium_heavy', 'heavy', 'super_heavy'];
 const BOOK_CHUNK = 20;
 const LIVE_WINDOW_MS = 7 * 24 * 3600 * 1000;
 
@@ -657,7 +657,7 @@ export function callableError(e: any): string {
 
 export function vehicleImage(key: string): string {
   const k = (key || '').toLowerCase();
-  const known = ['super_light', 'light', 'light_medium', 'medium', 'medium_heavy', 'heavy', 'super_heavy', 'popular', 'isuzu', 'tow_truck'];
+  const known = ['super_light', 'personal_car', 'light', 'light_medium', 'medium', 'medium_heavy', 'heavy', 'super_heavy', 'popular', 'isuzu', 'tow_truck'];
   if (known.includes(k)) return `assets/trucks/${k}.png`;
   if (k.includes('super_heavy')) return 'assets/trucks/super_heavy.png';
   if (k.includes('medium_heavy')) return 'assets/trucks/medium_heavy.png';

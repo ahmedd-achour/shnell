@@ -19,9 +19,10 @@ const SIGNALS: Record<string, string> = {
   faces_mismatch: 'Visages différents (CIN / permis)',
   expired_permit: 'Permis expiré',
   underage: 'Moins de 18 ans',
-  cin_in_use: 'CIN déjà utilisée par un autre compte',
+  cin_in_use: "Pièce d'identité déjà utilisée par un autre compte",
   plate_in_use: 'Plaque déjà utilisée par un autre chauffeur',
   permit_category: 'Catégorie de permis insuffisante',
+  permit_unknown_system: 'Permis étranger : catégories à vérifier',
   ai_failed: 'IA indisponible',
 };
 

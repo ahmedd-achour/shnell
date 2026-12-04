@@ -8,6 +8,7 @@ import { Subscription } from 'rxjs';
 import { AdminHubService } from '../../shnell-dashboard/services/admin-hub.service';
 import { DashboardDataService } from '../../shnell-dashboard/services/dashboard-data.service';
 import { toMillis } from '../../shnell-dashboard/services/hub-format';
+import { ADMIN_PAGES } from '../../shnell-dashboard/admin-pages';
 
 interface SearchHit { kind: 'account' | 'page'; label: string; sub: string; icon: string; go: () => void; }
 
@@ -74,29 +75,9 @@ export class SidebarComponent implements OnInit {
           ] as any;
           this.unauthorizedMessage = null;
         } else if (this.user.role === 'admin') {
-          this.navItems = [
-            { group: 'Command', label: 'Overview & Analytics', path: 'home-admin', queryParams: { tab: 'overview' }, icon: 'bi-grid-1x2-fill' },
-            { group: 'Command', label: 'AI Assistant', path: 'home-admin', queryParams: { tab: 'assistant' }, icon: 'bi-stars' },
-            { group: 'Command', label: 'Alerts', path: 'home-admin', queryParams: { tab: 'alerts' }, icon: 'bi-bell-fill', badge: 'alerts' },
-            { group: 'Command', label: 'Realtime Map', path: 'home-admin', queryParams: { tab: 'live-map' }, icon: 'bi-geo-alt-fill' },
-
-            { group: 'Operations', label: 'Orders & Deals', path: 'home-admin', queryParams: { tab: 'deals' }, icon: 'bi-receipt' },
-            { group: 'Operations', label: 'Assign Order', path: 'home-admin', queryParams: { tab: 'dispatch-order' }, icon: 'bi-send-plus-fill' },
-            { group: 'Operations', label: 'Dispatch Center', path: 'home-admin', queryParams: { tab: 'dispatch-center' }, icon: 'bi-signpost-split-fill' },
-            { group: 'Operations', label: 'Expired Orders', path: 'expired-orders', icon: 'bi-clock-history' },
-
-            { group: 'People & Fleet', label: 'Users & Drivers', path: 'home-admin', queryParams: { tab: 'users' }, icon: 'bi-people-fill' },
-            { group: 'People & Fleet', label: 'Account 360', path: 'home-admin', queryParams: { tab: 'account' }, icon: 'bi-person-badge-fill' },
-            { group: 'People & Fleet', label: 'Driver Verifications', path: 'home-admin', queryParams: { tab: 'verifications' }, icon: 'bi-person-vcard' },
-            { group: 'People & Fleet', label: 'Fleet Applications', path: 'home-admin', queryParams: { tab: 'vehicles' }, icon: 'bi-truck' },
-            { group: 'People & Fleet', label: 'Business Requests', path: 'home-admin', queryParams: { tab: 'business' }, icon: 'bi-building-add' },
-
-            { group: 'Money & Audit', label: 'Finance & Ledger', path: 'home-admin', queryParams: { tab: 'finance' }, icon: 'bi-bank', badge: 'recharges' },
-            { group: 'Money & Audit', label: 'Activity Log', path: 'home-admin', queryParams: { tab: 'activity' }, icon: 'bi-journal-text' },
-
-            { group: 'System', label: 'App Config', path: 'home-admin', queryParams: { tab: 'settings' }, icon: 'bi-gear-wide-connected' },
-            { group: 'System', label: 'Notifications & Broadcast', path: 'home-admin', queryParams: { tab: 'notifications' }, icon: 'bi-megaphone-fill' }
-          ] as any;
+          this.navItems = ADMIN_PAGES.map((p) => ({
+            group: p.group, label: p.label, path: 'home-admin', queryParams: { tab: p.tab }, icon: p.icon, badge: p.badge,
+          }));
           this.unauthorizedMessage = null;
           this.startHub();
         } else {

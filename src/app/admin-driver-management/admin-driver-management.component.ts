@@ -200,7 +200,8 @@ export class AdminDriverManagementComponent implements OnInit, OnDestroy {
     );
   }
 
-  async setDriverAccType(driverId: string, accType: string) {
+  /** Only 'eco' | 'pro' exist (the old 'standard' is Éco). */
+  async setDriverAccType(driverId: string, accType: 'eco' | 'pro') {
     if (!driverId) return;
     this.isUpdating = true;
     try {

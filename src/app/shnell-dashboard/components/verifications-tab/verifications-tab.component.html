@@ -1,10 +1,7 @@
 <div class="verifications-tab h-100 d-flex flex-column animate__animated animate__fadeIn">
   <!-- Top Bar -->
   <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-    <div>
-      <h2 class="font-heading mb-1 text-white fs-3">Driver Verifications</h2>
-      <p class="text-muted mb-0 fs-7">Manage and approve personal driver documents (CIN, License).</p>
-    </div>
+    <p class="text-muted mb-0 fs-7">Open a driver to see both sides of their ID card and licence, and what the AI read.</p>
 
     <!-- Filters & Search -->
     <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -66,7 +63,7 @@
                   <i class="bi bi-person-vcard fs-5 d-block mb-1"></i>
                   <small class="fs-8">CIN</small>
                 </div>
-                <div [class.text-muted]="!v.drivingLicenseFrontUrl" [class.text-success]="v.drivingLicenseFrontUrl">
+                <div [class.text-muted]="!(v.permitFrontUrl || v.drivingLicenseFrontUrl)" [class.text-success]="(v.permitFrontUrl || v.drivingLicenseFrontUrl)">
                   <i class="bi bi-card-heading fs-5 d-block mb-1"></i>
                   <small class="fs-8">License</small>
                 </div>
@@ -138,8 +135,8 @@
                     <strong class="text-white">{{ r.fullNameCin || '—' }}</strong></div>
                   <div class="col-6 col-md-4"><span class="text-muted d-block">Nom (permis)</span>
                     <strong class="text-white">{{ r.fullNamePermit || '—' }}</strong></div>
-                  <div class="col-6 col-md-4"><span class="text-muted d-block">N° CIN</span>
-                    <strong class="text-white font-monospace">{{ r.cinNumber || '—' }}</strong></div>
+                  <div class="col-6 col-md-4"><span class="text-muted d-block">N° pièce d'identité</span>
+                    <strong class="text-white font-monospace">{{ r.cinNumber || '—' }}</strong><span *ngIf="r.idCountry" class="ms-1 badge bg-secondary">{{ r.idCountry }}</span></div>
                   <div class="col-6 col-md-4"><span class="text-muted d-block">Naissance</span>
                     <strong class="text-white">{{ r.birthDate || '—' }}</strong></div>
                   <div class="col-6 col-md-4"><span class="text-muted d-block">Catégories permis</span>
@@ -169,12 +166,12 @@
                 <i class="bi bi-person-vcard me-1"></i> CIN Verso
               </button>
             </li>
-            <li class="nav-item" *ngIf="selectedVerification.drivingLicenseFrontUrl">
+            <li class="nav-item" *ngIf="(selectedVerification.permitFrontUrl || selectedVerification.drivingLicenseFrontUrl)">
               <button class="nav-link btn-sm rounded-pill" [class.active]="activeAssetTab === 'permitFront'" (click)="activeAssetTab = 'permitFront'">
                 <i class="bi bi-card-heading me-1"></i> Permis Recto
               </button>
             </li>
-            <li class="nav-item" *ngIf="selectedVerification.drivingLicenseBackUrl">
+            <li class="nav-item" *ngIf="(selectedVerification.permitBackUrl || selectedVerification.drivingLicenseBackUrl)">
               <button class="nav-link btn-sm rounded-pill" [class.active]="activeAssetTab === 'permitBack'" (click)="activeAssetTab = 'permitBack'">
                 <i class="bi bi-card-heading me-1"></i> Permis Verso
               </button>
@@ -189,10 +186,10 @@
               <img [src]="selectedVerification.cinBackUrl" class="img-fluid rounded-3 shadow border border-subtle" style="max-height: 400px; object-fit: contain;" (error)="onAssetImageError($event)" />
             </div>
             <div *ngIf="activeAssetTab === 'permitFront'" class="w-100">
-              <img [src]="selectedVerification.drivingLicenseFrontUrl" class="img-fluid rounded-3 shadow border border-subtle" style="max-height: 400px; object-fit: contain;" (error)="onAssetImageError($event)" />
+              <img [src]="(selectedVerification.permitFrontUrl || selectedVerification.drivingLicenseFrontUrl)" class="img-fluid rounded-3 shadow border border-subtle" style="max-height: 400px; object-fit: contain;" (error)="onAssetImageError($event)" />
             </div>
             <div *ngIf="activeAssetTab === 'permitBack'" class="w-100">
-              <img [src]="selectedVerification.drivingLicenseBackUrl" class="img-fluid rounded-3 shadow border border-subtle" style="max-height: 400px; object-fit: contain;" (error)="onAssetImageError($event)" />
+              <img [src]="(selectedVerification.permitBackUrl || selectedVerification.drivingLicenseBackUrl)" class="img-fluid rounded-3 shadow border border-subtle" style="max-height: 400px; object-fit: contain;" (error)="onAssetImageError($event)" />
             </div>
           </div>
         </div>

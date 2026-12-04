@@ -4,7 +4,7 @@
  * shows the same fleet artwork everywhere (no more generic truck glyphs).
  */
 const KNOWN = [
-  'super_light', 'light', 'light_medium', 'medium',
+  'super_light', 'personal_car', 'light', 'light_medium', 'medium',
   'medium_heavy', 'heavy', 'super_heavy', 'popular', 'isuzu', 'tow_truck'
 ];
 
@@ -20,6 +20,7 @@ export function vehicleImage(key: string | null | undefined): string {
   if (k.includes('isuzu')) return 'assets/trucks/isuzu.png';
   if (k.includes('medium')) return 'assets/trucks/medium.png';
   if (k.includes('super_light')) return 'assets/trucks/super_light.png';
+  if (k.includes('car') || k.includes('voiture')) return 'assets/trucks/personal_car.png';
   if (k.includes('light')) return 'assets/trucks/light.png';
   if (k.includes('popular')) return 'assets/trucks/popular.png';
   return VEHICLE_IMAGE_FALLBACK;

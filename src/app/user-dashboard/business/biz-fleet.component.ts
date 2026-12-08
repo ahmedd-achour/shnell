@@ -51,8 +51,10 @@ export class BizFleetComponent implements OnInit, OnDestroy {
   offer = { billing: false, tier: 'free', name: 'Gratuite', limit: 500, price: 0, next: '' as string, nextLimit: 0, nextPrice: 0 };
 
   private applyOffer(cfg: any, user: any): void {
-    const bt = (cfg && cfg.business_tiers) || {};
-    const DEF: Record<string, [number, number]> = { free: [5, 0], pro: [50, 50], elite: [500, 250] };
+    // Offers saved before prices moved to USD are ignored (server does the same).
+    const saved = (cfg && cfg.business_tiers) || {};
+    const bt = saved.currency === 'USD' ? saved : { billing_enabled: saved.billing_enabled };
+    const DEF: Record<string, [number, number]> = { free: [10, 0], pro: [50, 75], elite: [500, 500] };
     const num = (v: any, d: number) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : d);
     const tier = (t: string) => ({ limit: num(bt[t]?.max_drivers, DEF[t][0]), price: num(bt[t]?.price, DEF[t][1]) });
     const names: Record<string, string> = { free: 'Gratuite', pro: 'Pro', elite: 'Elite' };
@@ -72,9 +74,31 @@ export class BizFleetComponent implements OnInit, OnDestroy {
 
   get full(): boolean { return this.active.length >= this.offer.limit; }
 
+  /**
+   * The three offers in this company's currency (functions: shnellFees, same
+   * conversion as trip prices). Paid ones are "coming soon" until online
+   * international payments are integrated.
+   */
+  plans: { id: string; name: string; maxVehicles: number; amount: number; currency: string }[] = [];
+  plansSoon = true;
+
+  private async loadPlans(): Promise<void> {
+    try {
+      const r: any = (await httpsCallable(this.fns, 'shnellFees')({})).data;
+      const names: Record<string, string> = { free: 'Gratuite', pro: 'Pro', elite: 'Elite' };
+      this.plans = (r?.business?.plans || []).map((p: any) => ({
+        id: p.id, name: names[p.id] || p.id, maxVehicles: Number(p.maxVehicles) || 0, amount: Number(p.amount) || 0, currency: String(p.currency || ''),
+      }));
+      this.plansSoon = r?.business?.comingSoon !== false;
+    } catch (e) {
+      console.warn('[biz] fees', e);
+    }
+  }
+
   ngOnInit(): void {
     const uid = this.auth.currentUser?.uid;
     if (!uid) return;
+    this.loadPlans();
     let cfg: any = {}, me: any = {};
     this.unsubs.push(onSnapshot(doc(this.fs, 'settings', 'config'), (d) => { cfg = d.data() || {}; this.applyOffer(cfg, me); }, () => null));
     this.unsubs.push(onSnapshot(doc(this.fs, 'users', uid), (d) => { me = d.data() || {}; this.applyOffer(cfg, me); }, () => null));

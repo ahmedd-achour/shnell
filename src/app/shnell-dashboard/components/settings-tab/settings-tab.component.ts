@@ -124,7 +124,7 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
       const v = this.tiersForm.value;
       const t = (x: any) => ({ max_drivers: Number(x.max_drivers), price: Number(x.price) });
       await this.dashboardDataService.updateBusinessTiers({
-        business_tiers: { billing_enabled: !!v.billing_enabled, currency: 'TND', free: t(v.free), pro: t(v.pro), elite: t(v.elite) },
+        business_tiers: { billing_enabled: !!v.billing_enabled, currency: 'USD', free: t(v.free), pro: t(v.pro), elite: t(v.elite) },
         own_fleet_commission_rate: Number(v.own_fleet_commission_pct) / 100,
       });
       this.tiersForm.markAsPristine();
@@ -267,9 +267,9 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
     });
     this.tiersForm = this.fb.group({
       billing_enabled: [false],
-      free: tierGroup(5, 0),
-      pro: tierGroup(50, 50),
-      elite: tierGroup(500, 250),
+      free: tierGroup(10, 0),
+      pro: tierGroup(50, 75),
+      elite: tierGroup(500, 500),
       own_fleet_commission_pct: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
     });
     this.strategicForm = this.fb.group({
@@ -357,15 +357,17 @@ export class SettingsTabComponent implements OnInit, OnDestroy {
             this.servicesByCountry = sbc && typeof sbc === 'object' ? { ...sbc } : {};
             // Don't overwrite what the admin is editing on a live update.
             if (!this.tiersForm.dirty) {
-              const bt = configDoc.business_tiers || {};
+              // Offers saved before prices moved to USD: show the new defaults.
+              const savedBt = configDoc.business_tiers || {};
+              const bt = savedBt.currency === 'USD' ? savedBt : { billing_enabled: savedBt.billing_enabled };
               const tv = (t: string, k: string, d: number) => (bt[t] && Number.isFinite(Number(bt[t][k])) ? Number(bt[t][k]) : d);
               let ofr = Number(configDoc.own_fleet_commission_rate);
               if (!Number.isFinite(ofr) || ofr < 0) ofr = 0;
               this.tiersForm.patchValue({
                 billing_enabled: bt.billing_enabled === true,
-                free: { max_drivers: tv('free', 'max_drivers', 5), price: tv('free', 'price', 0) },
-                pro: { max_drivers: tv('pro', 'max_drivers', 50), price: tv('pro', 'price', 50) },
-                elite: { max_drivers: tv('elite', 'max_drivers', 500), price: tv('elite', 'price', 250) },
+                free: { max_drivers: tv('free', 'max_drivers', 10), price: tv('free', 'price', 0) },
+                pro: { max_drivers: tv('pro', 'max_drivers', 50), price: tv('pro', 'price', 75) },
+                elite: { max_drivers: tv('elite', 'max_drivers', 500), price: tv('elite', 'price', 500) },
                 own_fleet_commission_pct: ofr <= 1 ? Math.round(ofr * 1000) / 10 : ofr,
               });
             }

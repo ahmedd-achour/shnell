@@ -129,13 +129,14 @@
               <div class="fs-8 text-muted">
                 The offers limit how many <b>own drivers</b> a company can have. While this is <b>off</b>, every company is free
                 and gets the largest limit. When on, each company is held to the offer you give it on <b>their account page</b>
-                (default Gratuite). Nothing is charged automatically: collect the fee, then set the offer.
+                (default Gratuite). Paid offers show "coming soon" to companies until online payments are live
+                (settings/config.fees.payments_live). Nothing is charged automatically: collect the fee, then set the offer.
                 Trips on the Shnell network are never affected.
               </div>
             </div>
             <div class="table-responsive">
               <table class="table table-sm align-middle mb-2">
-                <thead><tr class="fs-8 text-muted"><th>Offer</th><th>Own drivers allowed</th><th>Price / month (TND)</th></tr></thead>
+                <thead><tr class="fs-8 text-muted"><th>Offer</th><th>Own drivers allowed</th><th>Price / month (USD — each company sees it in its own currency, lower in lower-income countries)</th></tr></thead>
                 <tbody>
                   <tr *ngFor="let t of bizTierRows" [formGroupName]="t.id">
                     <td><div class="fw-bold">{{ t.label }}</div><div class="fs-9 text-muted">{{ t.hint }}</div></td>

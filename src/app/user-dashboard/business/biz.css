@@ -269,3 +269,12 @@ textarea.bz-input, select.bz-input[multiple] { height: auto; padding: 8px 12px; 
 .bz-bar--last .bz-bar__fill { background: var(--sh-amber-500); }
 .bz-bar__v { font-size: .74rem; font-weight: 700; color: var(--sh-ink-700); }
 .bz-bar__l { font-size: .7rem; color: var(--sh-ink-400); }
+
+/* Shnell Business offers (fleet page) */
+.bz-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.bz-plan { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 14px; border: 1px solid var(--bz-line, rgba(255,255,255,.12)); background: var(--bz-card, rgba(255,255,255,.03)); }
+.bz-plan--on { border-color: var(--bz-gold, #d4a72c); box-shadow: 0 0 0 2px rgba(212,167,44,.25); }
+.bz-plan__n { opacity: .75; font-size: 13px; }
+.bz-plan__price { font-size: 20px; font-weight: 800; }
+.bz-plan__price small { font-size: 12px; font-weight: 500; opacity: .7; }
+.bz-plan .bz-tag { align-self: flex-start; margin-top: 4px; }

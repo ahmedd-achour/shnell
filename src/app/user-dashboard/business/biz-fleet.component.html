@@ -9,11 +9,22 @@
   <div class="bz-banner bz-banner--ok" style="margin-bottom:16px" *ngIf="!offer.billing">
     <i class="bi bi-gift-fill"></i> Gratuit pour le moment : jusqu’à {{ offer.limit }} chauffeurs, aucune commission sur les trajets confiés à vos chauffeurs.
   </div>
+
+  <!-- The offers, in this company's currency -->
+  <div class="bz-plans" *ngIf="plans.length">
+    <div class="bz-plan" *ngFor="let p of plans" [class.bz-plan--on]="offer.billing && offer.tier === p.id">
+      <b>{{ p.name }}</b>
+      <span class="bz-plan__n">{{ p.maxVehicles | number }} véhicules</span>
+      <span class="bz-plan__price" *ngIf="p.amount">{{ p.amount | number }} {{ p.currency }} <small>/ mois</small></span>
+      <span class="bz-plan__price" *ngIf="!p.amount">Gratuit</span>
+      <span class="bz-tag tone-info" *ngIf="p.amount && plansSoon"><i class="bi bi-hourglass-split"></i> Bientôt disponible</span>
+    </div>
+  </div>
   <div class="bz-banner" [class.bz-banner--ok]="!full" style="margin-bottom:16px" *ngIf="offer.billing">
     <i class="bi bi-award-fill"></i>
-    Offre <b>{{ offer.name }}</b>{{ offer.price ? ' (' + offer.price + ' DT / mois)' : '' }} : {{ active.length }} / {{ offer.limit }} chauffeurs.
+    Offre <b>{{ offer.name }}</b> : {{ active.length }} / {{ offer.limit }} chauffeurs.
     Aucune commission sur les trajets confiés à vos chauffeurs.
-    <span *ngIf="offer.next"> Besoin de plus ? Offre {{ offer.next }} : {{ offer.nextLimit }} chauffeurs, {{ offer.nextPrice }} DT / mois. Contactez Shnell.</span>
+    <span *ngIf="offer.next"> Besoin de plus ? Offre {{ offer.next }} : {{ offer.nextLimit }} chauffeurs. Contactez Shnell au +216 28 292 024.</span>
     <span *ngIf="!offer.next"> Pour une flotte plus grande, contactez Shnell.</span>
   </div>
 

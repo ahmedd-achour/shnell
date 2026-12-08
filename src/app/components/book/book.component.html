@@ -1,34 +1,38 @@
-<section class="bk">
+<section class="bk" [attr.dir]="lang === 'ar' ? 'rtl' : 'ltr'" [attr.lang]="lang">
   <div class="sh-container bk-wrap">
+    <div class="bk-lang" role="group" aria-label="Langue / Language / اللغة">
+      <button *ngFor="let l of langs" [class.on]="lang === l.id" (click)="setLang(l.id)">{{ l.label }}</button>
+    </div>
+
     <header class="bk-head">
-      <span class="sh-eyebrow">Réserver un camion</span>
-      <h1>Votre transport, en 4 étapes.</h1>
-      <p>Sans application : un prix immédiat, des chauffeurs vérifiés, et un code WhatsApp à la fin pour confirmer votre numéro.</p>
+      <span class="sh-eyebrow">{{ t('eyebrow') }}</span>
+      <h1>{{ t('title') }}</h1>
+      <p>{{ t('lead') }}</p>
     </header>
 
     <!-- Trips of this number, live -->
-    <div class="bk-mine" *ngIf="guest && activeTrips.length && step !== 'track'">
+    <div class="bk-mine" *ngIf="guest && (activeTrips.length || openRequests.length) && step !== 'track'">
       <i class="bi bi-truck"></i>
-      {{ activeTrips.length }} réservation(s) en cours
-      <button class="bk-link" (click)="go('track')">Suivre</button>
+      {{ t('ongoing', { n: activeTrips.length + openRequests.length }) }}
+      <button class="bk-link" (click)="go('track')">{{ t('follow') }}</button>
     </div>
 
     <ol class="bk-steps" *ngIf="step !== 'track'">
-      <li [class.on]="step === 'route'" [class.done]="step !== 'route'"><span>1</span> Trajet</li>
-      <li [class.on]="step === 'load'" [class.done]="step === 'quote' || step === 'contact'"><span>2</span> Chargement</li>
-      <li [class.on]="step === 'quote'" [class.done]="step === 'contact'"><span>3</span> Prix</li>
-      <li [class.on]="step === 'contact'"><span>4</span> Confirmation</li>
+      <li [class.on]="step === 'route'" [class.done]="step !== 'route'"><span>1</span> {{ t('stepRoute') }}</li>
+      <li [class.on]="step === 'load'" [class.done]="step === 'quote' || step === 'contact'"><span>2</span> {{ t('stepLoad') }}</li>
+      <li [class.on]="step === 'quote'" [class.done]="step === 'contact'"><span>3</span> {{ t('stepPrice') }}</li>
+      <li [class.on]="step === 'contact'"><span>4</span> {{ t('stepConfirm') }}</li>
     </ol>
 
     <!-- ===================== 1. ROUTE ===================== -->
     <div class="bk-grid" [hidden]="step !== 'route'">
       <div class="bk-card">
-        <label class="bk-label">Départ</label>
+        <label class="bk-label">{{ t('from') }}</label>
         <div class="bk-field">
           <i class="bi bi-circle-fill bk-dot bk-dot--a"></i>
           <input class="sh-input" [(ngModel)]="pickup.query" (ngModelChange)="search(pickup)"
-                 placeholder="Adresse de chargement" autocomplete="off">
-          <button class="bk-icon" (click)="locateMe()" title="Ma position" aria-label="Utiliser ma position">
+                 [placeholder]="t('fromPh')" autocomplete="off">
+          <button class="bk-icon" (click)="locateMe()" [title]="t('myPos')" [attr.aria-label]="t('myPos')">
             <i class="bi" [ngClass]="pickup.busy ? 'bi-hourglass-split' : 'bi-crosshair'"></i>
           </button>
         </div>
@@ -37,12 +41,12 @@
         </ul>
 
         <div *ngFor="let d of drops; let i = index" class="bk-drop">
-          <label class="bk-label">Arrivée {{ drops.length > 1 ? i + 1 : '' }}</label>
+          <label class="bk-label">{{ t('to') }} {{ drops.length > 1 ? i + 1 : '' }}</label>
           <div class="bk-field">
             <i class="bi bi-geo-alt-fill bk-dot"></i>
             <input class="sh-input" [(ngModel)]="d.query" (ngModelChange)="search(d)"
-                   placeholder="Adresse de livraison" autocomplete="off">
-            <button class="bk-icon" *ngIf="drops.length > 1" (click)="removeDrop(i)" title="Retirer" aria-label="Retirer cet arrêt">
+                   [placeholder]="t('toPh')" autocomplete="off">
+            <button class="bk-icon" *ngIf="drops.length > 1" (click)="removeDrop(i)" [title]="t('remove')" [attr.aria-label]="t('remove')">
               <i class="bi bi-x-lg"></i>
             </button>
           </div>
@@ -50,15 +54,15 @@
             <li *ngFor="let h of d.hits" (click)="pick(d, h)"><i class="bi bi-geo-alt"></i> {{ h.display_name }}</li>
           </ul>
           <div class="bk-row2" *ngIf="d.lat != null">
-            <input class="sh-input" [(ngModel)]="d.name" placeholder="Destinataire (facultatif)">
-            <input class="sh-input" [(ngModel)]="d.phone" placeholder="Son téléphone (facultatif)" inputmode="tel">
+            <input class="sh-input" [(ngModel)]="d.name" [placeholder]="t('receiver')">
+            <input class="sh-input" [(ngModel)]="d.phone" [placeholder]="t('receiverPhone')" inputmode="tel" dir="ltr">
           </div>
         </div>
-        <button class="bk-link" (click)="addDrop()" *ngIf="drops.length < 5"><i class="bi bi-plus-circle"></i> Ajouter un arrêt</button>
+        <button class="bk-link" (click)="addDrop()" *ngIf="drops.length < 5"><i class="bi bi-plus-circle"></i> {{ t('addStop') }}</button>
 
         <div class="bk-actions">
           <button class="sh-btn sh-btn--primary sh-btn--block" [disabled]="!routeReady" (click)="go('load')">
-            Continuer <i class="bi bi-arrow-right"></i>
+            {{ t('next') }} <i class="bi" [ngClass]="fwd"></i>
           </button>
         </div>
       </div>
@@ -67,55 +71,55 @@
 
     <!-- ===================== 2. LOAD ===================== -->
     <div class="bk-card" *ngIf="step === 'load'">
-      <label class="bk-label">Que transportez-vous ?</label>
+      <label class="bk-label">{{ t('whatLoad') }}</label>
       <div class="bk-cats">
         <button *ngFor="let c of categories" class="bk-cat" [class.on]="c.id === category.id" (click)="setCategory(c)">
-          <img [src]="c.icon" alt="" loading="lazy"> {{ c.label }}
+          <img [src]="c.icon" alt="" loading="lazy"> {{ tx(c.label) }}
         </button>
       </div>
 
       <ng-container *ngIf="isMove">
         <div class="bk-tier">
           <button class="bk-tierbtn" [class.on]="tier === 'eco'" (click)="tier = 'eco'; quote = null">
-            <b>Éco</b><small>Transport seul</small>
+            <b>{{ t('eco') }}</b><small>{{ t('ecoSub') }}</small>
           </button>
           <button class="bk-tierbtn" [class.on]="tier === 'pro'" (click)="tier = 'pro'; quote = null">
-            <b>Pro</b><small>Avec équipe : chargement, étages, climatiseurs…</small>
+            <b>{{ t('pro') }}</b><small>{{ t('proSub') }}</small>
           </button>
         </div>
-        <label class="bk-label">Taille du logement</label>
+        <label class="bk-label">{{ t('homeSize') }}</label>
         <div class="bk-chips">
-          <button *ngFor="let h of homes" class="bk-chip" [class.on]="home === h.id" (click)="home = h.id; quote = null">{{ h.label }}</button>
+          <button *ngFor="let h of homes" class="bk-chip" [class.on]="home === h" (click)="home = h; quote = null">{{ t('home_' + h) }}</button>
         </div>
         <div class="bk-pro" *ngIf="tier === 'pro'">
-          <label>Étage au départ <input class="sh-input" type="number" min="0" max="30" [(ngModel)]="floorFrom" (ngModelChange)="quote = null"></label>
-          <label>Étage à l’arrivée <input class="sh-input" type="number" min="0" max="30" [(ngModel)]="floorTo" (ngModelChange)="quote = null"></label>
-          <label>Climatiseurs à démonter <input class="sh-input" type="number" min="0" max="10" [(ngModel)]="acUnits" (ngModelChange)="quote = null"></label>
-          <label class="bk-check"><input type="checkbox" [(ngModel)]="curtains" (ngModelChange)="quote = null"> Rideaux à décrocher / poser</label>
+          <label>{{ t('floorFrom') }} <input class="sh-input" type="number" min="0" max="30" [(ngModel)]="floorFrom" (ngModelChange)="quote = null"></label>
+          <label>{{ t('floorTo') }} <input class="sh-input" type="number" min="0" max="30" [(ngModel)]="floorTo" (ngModelChange)="quote = null"></label>
+          <label>{{ t('acUnits') }} <input class="sh-input" type="number" min="0" max="10" [(ngModel)]="acUnits" (ngModelChange)="quote = null"></label>
+          <label class="bk-check"><input type="checkbox" [(ngModel)]="curtains" (ngModelChange)="quote = null"> {{ t('curtains') }}</label>
         </div>
       </ng-container>
 
-      <label class="bk-label">Ajoutez vos objets</label>
+      <label class="bk-label">{{ t('addItems') }}</label>
       <div class="bk-items">
         <div class="bk-item" *ngFor="let it of category.items" [class.on]="qty[it.id] > 0">
           <img [src]="it.icon" alt="" loading="lazy">
-          <div class="bk-item__txt"><b>{{ it.label }}</b><small>{{ it.unit }} · ≈ {{ it.kg }} kg</small></div>
+          <div class="bk-item__txt"><b>{{ tx(it.label) }}</b><small>{{ tx(it.unit) }} · ≈ {{ it.kg }} kg</small></div>
           <div class="bk-step">
-            <button (click)="inc(it, -1)" [disabled]="!qty[it.id]" aria-label="Moins">−</button>
+            <button (click)="inc(it, -1)" [disabled]="!qty[it.id]" [attr.aria-label]="t('less')">−</button>
             <span>{{ qty[it.id] || 0 }}</span>
-            <button (click)="inc(it, 1)" aria-label="Plus">+</button>
+            <button (click)="inc(it, 1)" [attr.aria-label]="t('more')">+</button>
           </div>
         </div>
       </div>
-      <p class="bk-dim" *ngIf="totalKg">Total estimé : ≈ {{ totalKg }} kg</p>
+      <p class="bk-dim" *ngIf="totalKg">{{ t('totalKg', { kg: totalKg }) }}</p>
 
-      <label class="bk-label">Autre chose à préciser ?</label>
+      <label class="bk-label">{{ t('other') }}</label>
       <textarea class="sh-input" rows="3" maxlength="900" [(ngModel)]="freeText" (ngModelChange)="quote = null"
-                placeholder="Ex. : 1 machine à laver, 3e étage sans ascenseur, fragile…"></textarea>
+                [placeholder]="t('otherPh')"></textarea>
 
       <div class="bk-actions bk-actions--split">
-        <button class="sh-btn sh-btn--ghost" (click)="go('route')"><i class="bi bi-arrow-left"></i> Retour</button>
-        <button class="sh-btn sh-btn--primary" [disabled]="!loadReady" (click)="go('quote')">Voir le prix <i class="bi bi-arrow-right"></i></button>
+        <button class="sh-btn sh-btn--ghost" (click)="go('route')"><i class="bi" [ngClass]="backIcon"></i> {{ t('back') }}</button>
+        <button class="sh-btn sh-btn--primary" [disabled]="!loadReady" (click)="go('quote')">{{ t('seePrice') }} <i class="bi" [ngClass]="fwd"></i></button>
       </div>
     </div>
 
@@ -127,131 +131,172 @@
         <div class="bk-dim" *ngIf="quote">{{ quote.distanceKm | number:'1.0-1' }} km</div>
       </div>
 
-      <div class="bk-loading" *ngIf="quoting"><span class="bk-spin"></span> Calcul du prix…</div>
+      <div class="bk-loading" *ngIf="quoting"><span class="bk-spin"></span> {{ t('pricing') }}</div>
 
       <ng-container *ngIf="quote">
-        <div class="bk-price">
-          <small>Prix</small>
+        <!-- Cheaper: a share of a truck already on this road -->
+        <div class="bk-share" *ngIf="seats.length">
+          <b><i class="bi bi-people"></i> {{ t('shareTitle') }}</b>
+          <p class="bk-dim">{{ t('shareSub') }}</p>
+          <button class="bk-seat" *ngFor="let s of seats" [class.on]="seat === s" (click)="pickSeat(s)">
+            <img [src]="vehicleImg(s.vehicleType)" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
+            <div class="bk-item__txt">
+              <b>{{ s.driverName || t('driver') }} · {{ vehicleLabel(s.vehicleType) }}</b>
+              <small>{{ t('shareFor', { pct: s.sharePct, km: (quote.distanceKm | number:'1.0-0') || '' }) }}
+                <ng-container *ngIf="s.startAtMs > now + 3600000"> · {{ s.startAtMs | date:t('dateAt') }}</ng-container></small>
+            </div>
+            <div class="bk-seat__price">
+              <b>{{ s.price | number:'1.0-2' }} {{ s.currency }}</b>
+              <small *ngIf="s.discountPct > 0" class="bk-save">{{ t('shareSave', { pct: s.discountPct }) }}</small>
+            </div>
+          </button>
+        </div>
+
+        <div class="bk-price" [class.bk-off]="seat">
+          <small>{{ t('price') }}</small>
           <strong *ngIf="quote.minPrice === quote.maxPrice">{{ quote.minPrice | number:'1.0-2' }} {{ quote.currency }}</strong>
           <strong *ngIf="quote.minPrice !== quote.maxPrice">{{ quote.minPrice | number:'1.0-2' }} – {{ quote.maxPrice | number:'1.0-2' }} {{ quote.currency }}</strong>
-          <span class="bk-dim">À payer au chauffeur. Le premier chauffeur disponible parmi ces véhicules prend la course.</span>
+          <span class="bk-dim">{{ t('payDriver') }}</span>
         </div>
-        <div class="bk-opts">
+        <div class="bk-opts" *ngIf="!seat">
           <div class="bk-opt" *ngFor="let o of quote.options">
             <img [src]="img(o)" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
-            <div class="bk-item__txt"><b>{{ o.name || o.type }}</b><small *ngIf="o.maxWeightKg">jusqu’à {{ o.maxWeightKg | number }} kg</small></div>
+            <div class="bk-item__txt"><b>{{ o.name || o.type }}</b><small *ngIf="o.maxWeightKg">{{ t('upTo', { kg: (o.maxWeightKg | number) || '' }) }}</small></div>
             <b>{{ o.price | number:'1.0-2' }} {{ quote.currency }}</b>
           </div>
         </div>
-        <div class="bk-moving" *ngIf="quote.moving?.extras as x">
-          Main d’œuvre et extras inclus : {{ x.total | number:'1.0-2' }} {{ quote.currency }}
+        <div class="bk-moving" *ngIf="!seat && quote.moving?.extras as x">
+          {{ t('extras', { amount: ((x.total | number:'1.0-2') || '') + ' ' + quote.currency }) }}
         </div>
 
-        <label class="bk-label">Quand ?</label>
-        <div class="bk-chips">
-          <button class="bk-chip" [class.on]="when === 'now'" (click)="when = 'now'">Maintenant</button>
-          <button class="bk-chip" [class.on]="when === 'later'" (click)="when = 'later'">Planifier</button>
-        </div>
-        <input *ngIf="when === 'later'" class="sh-input bk-when" type="datetime-local" [min]="minSchedule" [(ngModel)]="scheduleAt">
+        <ng-container *ngIf="!seat">
+          <label class="bk-label">{{ t('when') }}</label>
+          <div class="bk-chips">
+            <button class="bk-chip" [class.on]="when === 'now'" (click)="when = 'now'">{{ t('now') }}</button>
+            <button class="bk-chip" [class.on]="when === 'later'" (click)="when = 'later'">{{ t('later') }}</button>
+          </div>
+          <input *ngIf="when === 'later'" class="sh-input bk-when" type="datetime-local" [min]="minSchedule" [(ngModel)]="scheduleAt">
+        </ng-container>
       </ng-container>
 
       <div class="bk-actions bk-actions--split">
-        <button class="sh-btn sh-btn--ghost" (click)="go('load')"><i class="bi bi-arrow-left"></i> Retour</button>
-        <button class="sh-btn sh-btn--ghost" *ngIf="!quote && !quoting" (click)="loadQuote()"><i class="bi bi-arrow-clockwise"></i> Réessayer</button>
-        <button class="sh-btn sh-btn--primary" [disabled]="!quoteReady" (click)="go('contact')">Continuer <i class="bi bi-arrow-right"></i></button>
+        <button class="sh-btn sh-btn--ghost" (click)="go('load')"><i class="bi" [ngClass]="backIcon"></i> {{ t('back') }}</button>
+        <button class="sh-btn sh-btn--ghost" *ngIf="!quote && !quoting" (click)="loadQuote()"><i class="bi bi-arrow-clockwise"></i> {{ t('retry') }}</button>
+        <button class="sh-btn sh-btn--primary" [disabled]="!quoteReady" (click)="go('contact')">{{ t('next') }} <i class="bi" [ngClass]="fwd"></i></button>
       </div>
     </div>
 
     <!-- ===================== 4. CONFIRM (WhatsApp code) ===================== -->
     <div class="bk-card bk-narrow" *ngIf="step === 'contact'">
       <div class="bk-price bk-price--small" *ngIf="quote">
-        <small>Total</small>
-        <strong>{{ quote.minPrice | number:'1.0-2' }}<ng-container *ngIf="quote.maxPrice !== quote.minPrice"> – {{ quote.maxPrice | number:'1.0-2' }}</ng-container> {{ quote.currency }}</strong>
+        <small>{{ t('total') }}</small>
+        <strong *ngIf="seat">{{ seat.price | number:'1.0-2' }} {{ seat.currency }} <small class="bk-dim">· {{ t('shareFor', { pct: seat.sharePct, km: (quote.distanceKm | number:'1.0-0') || '' }) }}</small></strong>
+        <strong *ngIf="!seat">{{ quote.minPrice | number:'1.0-2' }}<ng-container *ngIf="quote.maxPrice !== quote.minPrice"> – {{ quote.maxPrice | number:'1.0-2' }}</ng-container> {{ quote.currency }}</strong>
       </div>
 
       <ng-container *ngIf="guest; else verify">
-        <p class="bk-ok"><i class="bi bi-patch-check-fill"></i> Numéro vérifié : <b>{{ guest.phone }}</b> ({{ guest.name }})</p>
-        <p class="bk-dim">Le chauffeur vous appellera sur ce numéro. <button class="bk-link" (click)="changeNumber()">Changer de numéro</button></p>
+        <p class="bk-ok"><i class="bi bi-patch-check-fill"></i> {{ t('verified') }} <b dir="ltr">{{ guest.phone }}</b> ({{ guest.name }})</p>
+        <p class="bk-dim">{{ t('driverCalls') }} <button class="bk-link" (click)="changeNumber()">{{ t('changeNumber') }}</button></p>
         <button class="sh-btn sh-btn--primary sh-btn--block sh-btn--lg" [disabled]="booking" (click)="confirm()">
-          <span class="bk-spin" *ngIf="booking"></span> Confirmer la réservation
+          <span class="bk-spin" *ngIf="booking"></span> {{ seat ? t('shareAsk') : t('confirmBooking') }}
         </button>
       </ng-container>
 
       <ng-template #verify>
-        <label class="bk-label">Votre nom</label>
-        <input class="sh-input" [(ngModel)]="name" maxlength="80" placeholder="Prénom et nom" autocomplete="name">
-        <label class="bk-label">Votre numéro WhatsApp</label>
+        <label class="bk-label">{{ t('yourName') }}</label>
+        <input class="sh-input" [(ngModel)]="name" maxlength="80" [placeholder]="t('namePh')" autocomplete="name">
+        <label class="bk-label">{{ t('yourWa') }}</label>
         <div class="bk-field">
           <i class="bi bi-whatsapp bk-wa"></i>
-          <input class="sh-input" [(ngModel)]="phone" inputmode="tel" autocomplete="tel" placeholder="+216 20 123 456" [disabled]="codeSent">
+          <input class="sh-input" [(ngModel)]="phone" inputmode="tel" autocomplete="tel" placeholder="+216 20 123 456" [disabled]="codeSent" dir="ltr">
         </div>
-        <p class="bk-dim">Le chauffeur vous appellera sur ce numéro : il doit être le vôtre et fonctionner.</p>
+        <p class="bk-dim">{{ t('mustWork') }}</p>
 
         <button class="sh-btn sh-btn--dark sh-btn--block" *ngIf="!codeSent" [disabled]="sending" (click)="sendCode()">
-          <span class="bk-spin" *ngIf="sending"></span> <i class="bi bi-whatsapp"></i> Recevoir le code sur WhatsApp
+          <span class="bk-spin" *ngIf="sending"></span> <i class="bi bi-whatsapp"></i> {{ t('getCode') }}
         </button>
 
         <ng-container *ngIf="codeSent">
-          <label class="bk-label">Code reçu sur WhatsApp</label>
-          <input class="sh-input bk-code" [(ngModel)]="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+          <label class="bk-label">{{ t('codeLabel') }}</label>
+          <input class="sh-input bk-code" [(ngModel)]="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" dir="ltr">
           <p class="bk-dim">
             <button class="bk-link" [disabled]="resendIn > 0 || sending" (click)="sendCode()">
-              {{ resendIn > 0 ? 'Renvoyer dans ' + resendIn + ' s' : 'Renvoyer le code' }}
+              {{ resendIn > 0 ? t('resendIn', { s: resendIn }) : t('resend') }}
             </button>
-            · <button class="bk-link" (click)="codeSent = false; code = ''">Modifier le numéro</button>
+            · <button class="bk-link" (click)="codeSent = false; code = ''">{{ t('editNumber') }}</button>
           </p>
           <button class="sh-btn sh-btn--primary sh-btn--block sh-btn--lg" [disabled]="booking || code.length !== 6" (click)="confirm()">
-            <span class="bk-spin" *ngIf="booking"></span> Vérifier et réserver
+            <span class="bk-spin" *ngIf="booking"></span> {{ t('verifyBook') }}
           </button>
         </ng-container>
       </ng-template>
 
-      <p class="bk-legal">En réservant, vous acceptez notre <a routerLink="/privacy-policy">politique de confidentialité</a>.
-        Votre numéro est transmis uniquement au chauffeur de ce trajet.</p>
+      <p class="bk-legal">{{ t('legal1') }} <a routerLink="/privacy-policy">{{ t('privacy') }}</a>.
+        {{ t('legal2') }}</p>
       <div class="bk-actions">
-        <button class="sh-btn sh-btn--ghost" (click)="go('quote')"><i class="bi bi-arrow-left"></i> Retour</button>
+        <button class="sh-btn sh-btn--ghost" (click)="go('quote')"><i class="bi" [ngClass]="backIcon"></i> {{ t('back') }}</button>
       </div>
     </div>
 
     <!-- ===================== TRACK ===================== -->
     <div *ngIf="step === 'track'">
       <div class="bk-trackhead">
-        <h2>Mes réservations</h2>
-        <button class="sh-btn sh-btn--primary" (click)="newBooking()"><i class="bi bi-plus-lg"></i> Nouvelle réservation</button>
+        <h2>{{ t('myBookings') }}</h2>
+        <button class="sh-btn sh-btn--primary" (click)="newBooking()"><i class="bi bi-plus-lg"></i> {{ t('newBooking') }}</button>
       </div>
-      <p class="bk-dim" *ngIf="!guest">Vérifiez votre numéro lors d’une réservation pour suivre vos trajets ici.</p>
-      <p class="bk-dim" *ngIf="guest && !trips.length">Aucune réservation récente.</p>
+      <p class="bk-dim" *ngIf="!guest">{{ t('verifyFirst') }}</p>
+      <p class="bk-dim" *ngIf="guest && !trips.length && !openRequests.length">{{ t('noBookings') }}</p>
 
-      <div class="bk-trip" *ngFor="let t of trips">
+      <!-- Shared-space requests waiting for the driver's answer -->
+      <div class="bk-trip" *ngFor="let r of openRequests">
         <div class="bk-trip__top">
-          <span class="bz-tag" [ngClass]="state[t.state].tone"><i class="bi" [ngClass]="state[t.state].icon"></i> {{ state[t.state].label }}</span>
-          <b>{{ t.price | number:'1.0-2' }} {{ t.currency }}</b>
+          <span class="bz-tag" [ngClass]="r.status === 'pending' ? 'tone-warn' : 'tone-muted'">
+            <i class="bi" [ngClass]="r.status === 'pending' ? 'bi-hourglass-split' : 'bi-x-circle'"></i>
+            {{ r.status === 'pending' ? t('shareTitle') : t('st_' + (r.status === 'declined' ? 'canceled' : 'expired')) }}
+          </span>
+          <b>{{ r.price | number:'1.0-2' }} {{ r.currency }}</b>
         </div>
-        <div class="bk-trip__addr">{{ t.pickup }} <span class="bk-dim">· {{ t.stopCount }} arrêt(s)</span></div>
-
-        <div class="bk-dim" *ngIf="t.state === 'searching'">
-          <span class="bk-spin"></span> Nous prévenons les chauffeurs proches<ng-container *ngIf="t.radiusKm"> (rayon {{ t.radiusKm }} km)</ng-container><ng-container *ngIf="t.deadlineMs > now"> · {{ left(t.deadlineMs) }}</ng-container>
+        <div class="bk-trip__addr">{{ r.pickup.label }} → {{ r.drop.label }} <span class="bk-dim">· {{ r.sharePct }} %</span></div>
+        <div class="bk-dim" *ngIf="r.status === 'pending' && r.expiresAtMs > now"><span class="bk-spin"></span> {{ left(r.expiresAtMs) }}</div>
+        <div class="bk-trip__actions" *ngIf="r.status === 'pending'">
+          <button class="sh-btn sh-btn--ghost" [disabled]="busy.has(r.id)" (click)="cancelRequest(r)">{{ t('cancel') }}</button>
         </div>
-        <div class="bk-dim" *ngIf="t.state === 'scheduled' && t.startsAtMs">La recherche démarre le {{ t.startsAtMs | date:'dd/MM à HH:mm' }}.</div>
-        <div class="bk-dim" *ngIf="t.state === 'no_driver'">Aucun chauffeur n’a pris la course. Réessayez ou modifiez le trajet.</div>
+        <div class="bk-trip__actions" *ngIf="r.status !== 'pending'">
+          <span class="bk-dim">{{ t('shareNo') }}</span>
+          <button class="sh-btn sh-btn--primary" (click)="wholeTruck(r)"><i class="bi bi-truck"></i> {{ t('wholeTruck') }}</button>
+        </div>
+      </div>
 
-        <div class="bk-offers" *ngIf="t.bids.length && !t.dealId">
-          <div class="bk-offer" *ngFor="let b of t.bids">
+      <div class="bk-trip" *ngFor="let t2 of trips">
+        <div class="bk-trip__top">
+          <span class="bz-tag" [ngClass]="state[t2.state].tone"><i class="bi" [ngClass]="state[t2.state].icon"></i> {{ stateLabel(t2.state) }}</span>
+          <b>{{ t2.price | number:'1.0-2' }} {{ t2.currency }}</b>
+        </div>
+        <div class="bk-trip__addr">{{ t2.pickup }} <span class="bk-dim">· {{ t('stops', { n: t2.stopCount }) }}</span></div>
+
+        <div class="bk-dim" *ngIf="t2.state === 'searching'">
+          <span class="bk-spin"></span> {{ t('searching') }}<ng-container *ngIf="t2.radiusKm">{{ t('radius', { km: t2.radiusKm }) }}</ng-container><ng-container *ngIf="t2.deadlineMs > now"> · {{ left(t2.deadlineMs) }}</ng-container>
+        </div>
+        <div class="bk-dim" *ngIf="t2.state === 'scheduled' && t2.startsAtMs">{{ t('searchStarts', { date: (t2.startsAtMs | date:t('dateAt')) || '' }) }}</div>
+        <div class="bk-dim" *ngIf="t2.state === 'no_driver'">{{ t('noDriver') }}</div>
+
+        <div class="bk-offers" *ngIf="t2.bids.length && !t2.dealId">
+          <div class="bk-offer" *ngFor="let b of t2.bids">
             <div class="bk-item__txt">
-              <b>{{ cards[b.driverId]?.name || 'Chauffeur' }}</b>
-              <small><i class="bi bi-star-fill bk-star"></i> {{ stars(cards[b.driverId]?.rating || 0) }} · {{ cards[b.driverId]?.completedTrips || 0 }} trajets</small>
+              <b>{{ cards[b.driverId]?.name || t('driver') }}</b>
+              <small><i class="bi bi-star-fill bk-star"></i> {{ stars(cards[b.driverId]?.rating || 0) }} · {{ t('trips', { n: cards[b.driverId]?.completedTrips || 0 }) }}</small>
             </div>
             <b>{{ b.amount | number:'1.0-2' }} {{ b.currency }}</b>
-            <button class="sh-btn sh-btn--primary" [disabled]="busy.has(t.orderId)" (click)="accept(t, b.driverId, b.amount)">Accepter</button>
+            <button class="sh-btn sh-btn--primary" [disabled]="busy.has(t2.orderId)" (click)="accept(t2, b.driverId, b.amount)">{{ t('accept') }}</button>
           </div>
         </div>
 
         <div class="bk-trip__actions">
-          <button class="sh-btn sh-btn--dark" *ngIf="t.driverId" (click)="selected = t.orderId">
-            <i class="bi bi-geo-alt"></i> Suivre · appeler le chauffeur
+          <button class="sh-btn sh-btn--dark" *ngIf="t2.driverId" (click)="selected = t2.orderId">
+            <i class="bi bi-geo-alt"></i> {{ t('trackCall') }}
           </button>
-          <button class="sh-btn sh-btn--ghost" *ngIf="['scheduled','searching','offers','no_driver','assigned'].includes(t.state)"
-                  [disabled]="busy.has(t.orderId)" (click)="cancel(t)">Annuler</button>
+          <button class="sh-btn sh-btn--ghost" *ngIf="['scheduled','searching','offers','no_driver','assigned'].includes(t2.state)"
+                  [disabled]="busy.has(t2.orderId)" (click)="cancel(t2)">{{ t('cancel') }}</button>
         </div>
       </div>
     </div>
@@ -259,20 +304,20 @@
 </section>
 
 <!-- Live trip: map, driver card with their phone, chat (same panel as Shnell Business). -->
-<app-biz-trip-panel *ngIf="selectedTrip() as t" [trip]="t" [stateLabel]="state[t.state].label" [stateTone]="state[t.state].tone"
+<app-biz-trip-panel *ngIf="selectedTrip() as st" [trip]="st" [stateLabel]="stateLabel(st.state)" [stateTone]="state[st.state].tone"
                     (closed)="selected = null"></app-biz-trip-panel>
 
 <!-- Cancel with a reason (as in the app: the reason decides who carries it). -->
-<div class="bk-modal" *ngIf="cancelFor">
+<div class="bk-modal" *ngIf="cancelFor" [attr.dir]="lang === 'ar' ? 'rtl' : 'ltr'">
   <div class="bk-modal__box">
-    <h3>Pourquoi annulez-vous ?</h3>
-    <p class="bk-dim">Le chauffeur a déjà accepté. Le motif compte pour la fiabilité de chacun.</p>
+    <h3>{{ t('whyCancel') }}</h3>
+    <p class="bk-dim">{{ t('whyCancelSub') }}</p>
     <label class="bk-radio" *ngFor="let r of reasons">
-      <input type="radio" name="reason" [value]="r.id" [(ngModel)]="cancelReason"> {{ r.label }}
+      <input type="radio" name="reason" [value]="r" [(ngModel)]="cancelReason"> {{ t('r_' + r) }}
     </label>
     <div class="bk-actions bk-actions--split">
-      <button class="sh-btn sh-btn--ghost" (click)="cancelFor = null">Garder le trajet</button>
-      <button class="sh-btn sh-btn--dark" (click)="confirmCancel()">Annuler le trajet</button>
+      <button class="sh-btn sh-btn--ghost" (click)="cancelFor = null">{{ t('keepTrip') }}</button>
+      <button class="sh-btn sh-btn--dark" (click)="confirmCancel()">{{ t('cancelTrip') }}</button>
     </div>
   </div>
 </div>

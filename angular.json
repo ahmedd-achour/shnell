@@ -49,9 +49,7 @@
               "src/vendor/jquery/jquery.min.js",
                 "src/vendor/jquery-easing/jquery.easing.min.js",
                 "src/js/sb-admin-2.min.js",
-                "src/vendor/chart.js/Chart.min.js",
-                "src/js/demo/chart-area-demo.js",
-                "src/js/demo/chart-pie-demo.js"
+                "src/vendor/chart.js/Chart.min.js"
             ]
           },
           "configurations": {
@@ -130,9 +128,7 @@
                       "src/vendor/jquery/jquery.min.js",
                 "src/vendor/jquery-easing/jquery.easing.min.js",
                 "src/js/sb-admin-2.min.js",
-                "src/vendor/chart.js/Chart.min.js",
-                "src/js/demo/chart-area-demo.js",
-                "src/js/demo/chart-pie-demo.js"
+                "src/vendor/chart.js/Chart.min.js"
             ]
           }
         }

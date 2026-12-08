@@ -98,3 +98,25 @@
   .bk-pro { grid-template-columns: 1fr 1fr; }
   .bk-row2 { grid-template-columns: 1fr; }
 }
+
+/* Language switch (FR / EN / ع) */
+.bk-wrap { position: relative; }
+.bk-lang { display: flex; gap: 4px; justify-content: flex-end; margin-bottom: 8px; }
+.bk-lang button { border: 1px solid var(--sh-line, #e5e1d6); background: #fff; border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: 13px; cursor: pointer; }
+.bk-lang button.on { background: var(--sh-ink, #17140d); color: #fff; border-color: transparent; }
+
+/* Shared space on a truck already on the road */
+.bk-share { border: 1.5px dashed #0e7a5f; background: #f1faf6; border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+.bk-share > b { display: flex; gap: 8px; align-items: center; color: #0e7a5f; }
+.bk-share .bk-dim { margin: 4px 0 10px; }
+.bk-seat { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; background: #fff; border: 1.5px solid #dfe9e4; border-radius: 12px; padding: 10px; margin-top: 8px; cursor: pointer; }
+.bk-seat.on { border-color: #0e7a5f; box-shadow: 0 0 0 3px rgba(14, 122, 95, .15); }
+.bk-seat img { width: 56px; height: 40px; object-fit: contain; }
+.bk-seat .bk-item__txt { flex: 1; }
+.bk-seat__price { display: flex; flex-direction: column; align-items: flex-end; }
+.bk-save { color: #0e7a5f; font-weight: 700; }
+.bk-off { opacity: .45; }
+
+/* Arabic: right to left */
+[dir="rtl"] .bk-lang { justify-content: flex-start; }
+[dir="rtl"] .bk-seat__price { align-items: flex-start; }

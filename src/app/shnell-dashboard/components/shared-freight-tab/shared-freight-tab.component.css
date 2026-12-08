@@ -1,0 +1,11 @@
+.sf-msg { border-radius: var(--sh-r-sm); padding: 9px 12px; margin-bottom: 12px; font-size: .84rem; }
+.sf-msg--err { background: var(--sh-danger-bg); border: 1px solid var(--sh-danger-line); color: var(--sh-danger); }
+.sf-msg--ok { background: var(--sh-success-bg); border: 1px solid var(--sh-success-line); color: var(--sh-success); }
+.sf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; align-items: end; }
+.sf-grid label { display: grid; gap: 4px; font-size: .76rem; font-weight: 650; color: var(--sh-ink-500); }
+.sf-check { display: flex !important; align-items: center; gap: 8px; font-size: .86rem !important; color: var(--sh-ink-700) !important; }
+.sf-factors { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; align-items: end; font-size: .76rem; font-weight: 650; color: var(--sh-ink-500); }
+.sf-factors > span { flex-basis: 100%; }
+.sf-factors label { width: 90px; }
+.sf-actions { grid-column: 1 / -1; }
+.sf-note { grid-column: 1 / -1; margin: 0; font-size: .76rem; }

@@ -43,6 +43,9 @@ export class BizComposerComponent implements OnInit, AfterViewChecked, OnDestroy
   booking = false;
   bookProgress = '';
   pasteFor: string | null = null;
+  /** "Coller depuis Excel" for many trips at once (toolbar). */
+  bulkOpen = false;
+  bulkText = '';
   pasteText = '';
   pasting = false;
   recentPickups: { address: string; lat: number; lng: number }[] = [];
@@ -204,6 +207,59 @@ export class BizComposerComponent implements OnInit, AfterViewChecked, OnDestroy
     this.changed(t);
     if (missed) toastError(`${missed} adresse(s) non trouvée(s) : placez-les sur la carte`);
     else toastSuccess(`${rows.length} arrêt(s) ajouté(s)`);
+  }
+
+  /**
+   * Many trips from a spreadsheet, one line per stop:
+   *   référence ⇥ départ ⇥ arrêt ⇥ téléphone ⇥ montant à encaisser ⇥ nom
+   * Lines with the same reference (and pickup) make one trip with several stops.
+   */
+  async applyBulk(): Promise<void> {
+    const rows = this.bulkText.split(/\r?\n/).map((l) => l.split('\t').map((c) => c.trim())).filter((r) => r.length >= 3 && r[1] && r[2]);
+    if (!rows.length) { toastError('Aucune ligne reconnue : référence ⇥ départ ⇥ arrêt …'); return; }
+    const groups = new Map<string, string[][]>();
+    for (const r of rows) {
+      const key = `${r[0] || ''}|${r[1].toLowerCase()}`;
+      groups.set(key, [...(groups.get(key) || []), r]);
+    }
+    const room = BIZ_MAX_TRIPS - this.trips.filter((t) => t.status !== 'booked').length;
+    if (groups.size > room) { toastError(`Il reste ${room} place(s) : ${BIZ_MAX_TRIPS} trajets maximum`); return; }
+    this.pasting = true;
+    const pickups = new Map<string, { lat: number; lng: number } | null>();
+    let missed = 0, made = 0, first: BizTrip | null = null;
+    // An empty first draft is replaced, not kept beside the imported trips.
+    const blank = this.trips.length === 1 && this.trips[0].status === 'draft' && this.trips[0].pickupLat == null && !this.trips[0].stops.some((s) => s.address);
+    if (blank) this.biz.drafts = [];
+    for (const [, lines] of groups) {
+      const t = newTrip(this.trips.length + 1);
+      if (lines[0][0]) t.title = lines[0][0].slice(0, 60);
+      t.pickupAddress = lines[0][1];
+      const pk = t.pickupAddress.toLowerCase();
+      if (!pickups.has(pk)) pickups.set(pk, await mapboxGeocodeOne(t.pickupAddress).catch(() => null));
+      const hit = pickups.get(pk);
+      if (hit) { t.pickupLat = hit.lat; t.pickupLng = hit.lng; } else missed++;
+      t.stops = [];
+      for (const r of lines.slice(0, BIZ_MAX_STOPS)) {
+        const s = newStop();
+        s.address = r[2]; s.phone = r[3] || ''; s.name = r[5] || '';
+        s.parcelPrice = r[4] && !isNaN(Number(r[4].replace(',', '.'))) ? Number(r[4].replace(',', '.')) : null;
+        const h = await mapboxGeocodeOne(s.address).catch(() => null);
+        if (h) { s.lat = h.lat; s.lng = h.lng; } else missed++;
+        t.stops.push(s);
+      }
+      this.trips.push(t);
+      first = first || t;
+      made++;
+      this.changed(t);
+    }
+    if (!this.trips.length) this.biz.drafts = [newTrip(1)];
+    this.pasting = false;
+    this.bulkOpen = false;
+    this.bulkText = '';
+    if (first) this.open(first);
+    this.biz.save();
+    if (missed) toastError(`${made} trajet(s) créés, ${missed} adresse(s) à placer sur la carte`);
+    else toastSuccess(`${made} trajet(s) créés : choisissez les véhicules puis réservez`);
   }
 
   /* ------------------------------ addresses ------------------------------ */
@@ -369,7 +425,7 @@ export class BizComposerComponent implements OnInit, AfterViewChecked, OnDestroy
     }
   }
 
-  /* ------------------------------ return trips (half price) ------------------------------ */
+  /* ------------------------- return trips (priced on the space taken) ------------------------- */
 
   /** Returns on this trip's road, from its current quote. */
   returnsFor(t: BizTrip): ReturnMatch[] {

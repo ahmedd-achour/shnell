@@ -16,7 +16,9 @@ import { ProfileComponent } from './components/profile/profile.component';
 import { SignInComponent } from './components/auth/sign-in/sign-in.component';
 // import { SignUpComponent } from './components/auth/sign-up/sign-up.component';   // PARTNERS HIDDEN
 import { PublicLayoutComponent } from './public-layout/public-layout.component';
-import { AdminGuard, AuthedGuard } from './roleguard';   // + ApprovedCompanyGuard when partners return
+import { AdminGuard, AuthedGuard, CountryAdminGuard } from './roleguard';
+import { CountryAdminPageComponent } from './country-admin/country-admin-page.component';
+import { AdminRequestPageComponent } from './country-admin/admin-request-page.component';   // + ApprovedCompanyGuard when partners return
 import { UpdateStopLocationComponent } from './update-stop-location/update-stop-location.component';
 import { ShnellDashboardComponent } from './shnell-dashboard/shnell-dashboard.component';
 import { UserDashboardComponent } from './user-dashboard/user-dashboard.component';
@@ -33,6 +35,9 @@ const routes: Routes = [
 
   // Shnell Business — the professional console (trips, live board, history, API).
   { path: 'app', component: UserDashboardComponent, canActivate: [AuthedGuard] },
+  // Country admins: their own console, and the page to ask for it.
+  { path: 'country-admin', component: CountryAdminPageComponent, canActivate: [CountryAdminGuard] },
+  { path: 'admin-request', component: AdminRequestPageComponent },
 
   // Professional partner console — bulk stop dispatch, smart filters, driver
   // assignment. Gated on `users/{uid}.role === 'company'`, which only an

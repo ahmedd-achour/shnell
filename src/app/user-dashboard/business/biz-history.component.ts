@@ -11,6 +11,7 @@ type HistState = 'open' | 'assigned' | 'in_progress' | 'delivered' | 'canceled' 
 
 interface HistRow {
   id: string;
+  ref: string;
   atMs: number;
   source: 'API' | 'Tableau de bord' | 'Application';
   pickup: string;
@@ -126,6 +127,7 @@ export class BizHistoryComponent implements OnInit {
     const types = Array.isArray(o.eligibleVehicleTypes) && o.eligibleVehicleTypes.length ? o.eligibleVehicleTypes : [o.vehicleType].filter(Boolean);
     return {
       id,
+      ref: String(o.clientRef || ''),
       atMs: o.timestamp?.toMillis ? o.timestamp.toMillis() : 0,
       source: via.startsWith('api') ? 'API' : via.startsWith('business') ? 'Tableau de bord' : 'Application',
       pickup: String(o.namePickUp || ''),
@@ -145,7 +147,7 @@ export class BizHistoryComponent implements OnInit {
     return this.rows.filter((r) =>
       (!this.stateFilter || r.state === this.stateFilter) &&
       (!this.sourceFilter || r.source === this.sourceFilter) &&
-      (!q || `${r.id} ${r.pickup} ${r.driver} ${r.types}`.toLowerCase().includes(q)));
+      (!q || `${r.id} ${r.ref} ${r.pickup} ${r.driver} ${r.types}`.toLowerCase().includes(q)));
   }
 
   get summary(): { orders: number; delivered: number; canceled: number; spent: number; open: number; avg: number; currency: string; stops: number } {
@@ -179,10 +181,24 @@ export class BizHistoryComponent implements OnInit {
     return [...m.values()].sort((a, b) => a.month.localeCompare(b.month));
   }
 
+  /** Bars of the monthly chart: delivered orders per month, the latest month highlighted. */
+  get chart(): { month: string; label: string; orders: number; spent: number; pct: number; last: boolean }[] {
+    const months = this.byMonth.slice(-12);
+    const max = Math.max(1, ...months.map((m) => m.orders));
+    const names = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    return months.map((m, i) => ({
+      ...m, label: names[Number(m.month.slice(5)) - 1] || m.month,
+      pct: Math.max(4, Math.round((m.orders / max) * 100)), last: i === months.length - 1,
+    }));
+  }
+
+  showMonthTable = false;
+
   exportXlsx(): void {
     const data = this.shown.map((r) => ({
       Date: new Date(r.atMs).toLocaleString('fr-FR'),
       Commande: r.id,
+      'Votre référence': r.ref,
       Source: r.source,
       Retrait: r.pickup,
       'Arrêts': r.stops,

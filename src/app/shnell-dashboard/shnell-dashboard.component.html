@@ -168,6 +168,12 @@
       *ngIf="activeTab === 'business'"
       (openAccount)="openAccount($event)">
     </app-business-requests-tab>
+
+    <app-admins-tab *ngIf="activeTab === 'admins'"></app-admins-tab>
+
+    <app-shared-freight-tab *ngIf="activeTab === 'shared-freight'"></app-shared-freight-tab>
+
+    <app-country-console *ngIf="activeTab === 'countries'" [superMode]="true" country="TN"></app-country-console>
     </div>
   </main>
 

@@ -3,14 +3,14 @@
     <div class="bz-toolbar__l">
       <h2>Trajets retour</h2>
       <span class="bz-count">{{ offers.length }} disponible(s)</span>
-      <span class="bz-tag tone-ok"><i class="bi bi-tag-fill"></i> −50 % sur le prix normal</span>
+      <span class="bz-tag tone-ok"><i class="bi bi-box-seam"></i> Prix selon la place occupée</span>
     </div>
     <div class="bz-toolbar__r">
       <input class="bz-input bz-search" [(ngModel)]="search" placeholder="Ville de départ, d’arrivée, chauffeur…" aria-label="Rechercher un trajet retour">
     </div>
   </div>
 
-  <p class="bz-intro">Des camions rentrent à vide sur votre route : réservez une place à moitié prix. Le chauffeur répond sous 15 minutes.</p>
+  <p class="bz-intro">Des camions rentrent à vide sur votre route : payez seulement la place de votre chargement. Le chauffeur répond sous 15 minutes.</p>
 
   <!-- My requests -->
   <section class="bz-card" style="margin-bottom:14px" *ngIf="requests.length">

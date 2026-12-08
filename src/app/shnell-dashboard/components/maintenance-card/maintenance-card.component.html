@@ -1,0 +1,51 @@
+<div class="hub-card mt-card" [class.mt-card--on]="active('client') || active('driver')">
+  <div class="hub-card__head">
+    <h5><i class="bi bi-cone-striped"></i> Maintenance mode</h5>
+    <span class="hub-dim">Pause the apps while an update rolls out. Trips in progress keep running.</span>
+  </div>
+  <div class="hub-card__body">
+    <div *ngIf="error" class="mt-msg mt-msg--err" role="alert">{{ error }}</div>
+    <div *ngIf="done" class="mt-msg mt-msg--ok" role="status">{{ done }}</div>
+
+    <div class="mt-apps">
+      <div *ngFor="let a of apps" class="mt-app" [class.on]="active(a.key)">
+        <i class="bi {{ a.icon }} mt-app__icon"></i>
+        <div class="mt-app__text">
+          <strong>{{ a.label }}</strong>
+          <span *ngIf="!active(a.key)" class="hub-tag tone-success">Running</span>
+          <span *ngIf="active(a.key)" class="hub-tag tone-danger">Paused</span>
+          <div *ngIf="active(a.key)" class="hub-dim">
+            {{ state[a.key].untilMs ? 'Comes back by itself in ' + minutesLeft(a.key) + ' min (' + (state[a.key].untilMs | date:'HH:mm') + ')' : 'Until you switch it off' }}
+            <span *ngIf="state[a.key].message"> · “{{ state[a.key].message }}”</span>
+          </div>
+        </div>
+        <button *ngIf="active(a.key)" class="hub-btn hub-btn--success" [disabled]="busy" (click)="set(a.key, false)">
+          <i class="bi bi-play-fill"></i> Resume
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-form">
+      <label>Pause
+        <select class="hub-select" [(ngModel)]="target" aria-label="Which app">
+          <option value="both">Both apps</option>
+          <option value="client">Customer app only</option>
+          <option value="driver">Driver app only</option>
+        </select>
+      </label>
+      <label>For
+        <select class="hub-select" [(ngModel)]="minutes" aria-label="Duration">
+          <option *ngFor="let d of durations" [ngValue]="d.min">{{ d.label }}</option>
+        </select>
+      </label>
+      <label class="mt-form__msg">Message to users (optional)
+        <input class="hub-input" [(ngModel)]="message" maxlength="300" placeholder="Default: Shnell is being updated, back in a few minutes (in the user's language)">
+      </label>
+      <div class="mt-form__actions">
+        <button class="hub-btn hub-btn--danger" [disabled]="busy" (click)="set(target, true)"><i class="bi bi-pause-fill"></i> Pause now</button>
+        <button *ngIf="active('client') && active('driver')" class="hub-btn hub-btn--success" [disabled]="busy" (click)="set('both', false)"><i class="bi bi-play-fill"></i> Resume both</button>
+      </div>
+    </div>
+    <p class="hub-dim mt-note">A custom message is shown as typed, in every language. Leave it empty for the translated default.</p>
+  </div>
+</div>

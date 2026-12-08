@@ -11,7 +11,7 @@
       <ul>
         <li><i class="fa-solid fa-truck-fast"></i> Gratuit : jusqu’à 50 trajets à la fois, 20 arrêts chacun</li>
         <li><i class="fa-solid fa-location-crosshairs"></i> Suivi des chauffeurs en temps réel</li>
-        <li><i class="fa-solid fa-rotate-left"></i> Trajets retour à moitié prix</li>
+        <li><i class="fa-solid fa-rotate-left"></i> Trajets retour : payez la place de votre chargement</li>
         <li><i class="fa-solid fa-file-invoice"></i> Historique, export Excel &amp; relevés</li>
       </ul>
       <app-biz-video class="auth__video" title="Découvrez Shnell Business en 2 minutes"></app-biz-video>
@@ -140,6 +140,7 @@
         <a href="javascript:void(0)" (click)="toggleAdminMode()">
           {{ isAdminMode ? 'Retour à la connexion' : 'Connexion administrateur' }}
         </a>
+        <div class="mt-2"><a routerLink="/admin-request">Gérer Shnell dans votre pays ? Devenir admin</a></div>
       </div>
     </div>
   </main>

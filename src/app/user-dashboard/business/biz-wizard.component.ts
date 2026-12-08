@@ -439,7 +439,7 @@ export class BizWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async askReturn(d: ReturnMatch): Promise<void> {
-    // Same half-price request as the composer (share of the truck, then send).
+    // Same return request as the composer (share of the truck, then send).
     const { Swal } = await import('../../shared/swal');
     const steps: Record<string, string> = {};
     for (let p = 10; p <= Math.min(100, d.availablePct); p += 10) steps[String(p)] = `${p} %`;

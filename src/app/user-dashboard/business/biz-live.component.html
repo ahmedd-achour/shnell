@@ -37,7 +37,7 @@
             <tr class="bz-rowlink" [class.bz-row--open]="expanded === t.orderId" (click)="openTrip(t, $event)">
               <td class="bz-nowrap">
                 {{ t.createdAtMs | date:'dd/MM HH:mm' }}
-                <div class="bz-mono">{{ t.orderId | slice:0:10 }}<span class="bz-tag tone-ok bz-small" *ngIf="t.viaReturn">Retour −50 %</span></div>
+                <div class="bz-mono">{{ t.orderId | slice:0:10 }}<span class="bz-tag tone-ok bz-small" *ngIf="t.viaReturn">Retour</span></div>
               </td>
               <td>
                 <div class="bz-trunc" [title]="t.pickup">{{ t.pickup || '—' }}</div>

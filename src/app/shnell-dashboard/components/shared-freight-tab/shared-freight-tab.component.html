@@ -1,0 +1,93 @@
+<div *ngIf="error" class="sf-msg sf-msg--err" role="alert">{{ error }}</div>
+<div *ngIf="done" class="sf-msg sf-msg--ok" role="status">{{ done }}</div>
+
+<div class="hub-kpis">
+  <div class="hub-kpi"><div class="hub-kpi__label"><i class="bi bi-hourglass-split"></i> Grouping</div><div class="hub-kpi__value">{{ count('waiting') + count('offered') }}</div></div>
+  <div class="hub-kpi"><div class="hub-kpi__label"><i class="bi bi-truck"></i> In a run</div><div class="hub-kpi__value">{{ count('in_run') }}</div></div>
+  <div class="hub-kpi" [class.hub-kpi--alert]="count('needs_choice') > 0"><div class="hub-kpi__label"><i class="bi bi-question-circle"></i> Customer must choose</div><div class="hub-kpi__value">{{ count('needs_choice') }}</div></div>
+  <div class="hub-kpi"><div class="hub-kpi__label"><i class="bi bi-check2-circle"></i> Driver found</div><div class="hub-kpi__value">{{ count('booked') }}</div></div>
+</div>
+
+<div class="hub-card" *ngIf="cfg">
+  <div class="hub-card__head">
+    <h5><i class="bi bi-sliders"></i> Smart window settings</h5>
+    <span class="hub-dim">Shared is offered only for windows likely to fill. Few users: rare and long windows. Many users: short windows, by itself.</span>
+  </div>
+  <div class="hub-card__body sf-grid">
+    <label class="sf-check"><input type="checkbox" [(ngModel)]="cfg.enabled"> Offer Shared in quotes</label>
+    <label>Likelihood needed to offer a window (%)
+      <input class="hub-input" type="number" min="30" max="99" [ngModel]="cfg.target_prob * 100" (ngModelChange)="cfg.target_prob = $event / 100"></label>
+    <label>Shortest window (h)<input class="hub-input" type="number" min="1" [(ngModel)]="cfg.min_window_h"></label>
+    <label>Longest window (h)<input class="hub-input" type="number" max="168" [(ngModel)]="cfg.max_window_h"></label>
+    <label>A run leaves when the truck is full at (%)<input class="hub-input" type="number" min="20" max="100" [(ngModel)]="cfg.fill_threshold_pct"></label>
+    <label>Largest share sold as Shared (%)<input class="hub-input" type="number" min="5" max="100" [(ngModel)]="cfg.max_share_pct"></label>
+    <label>Shared must save at least (% vs Express)<input class="hub-input" type="number" min="0" max="90" [(ngModel)]="cfg.min_saving_pct"></label>
+    <label>Price floor (% of Express)<input class="hub-input" type="number" min="1" max="90" [(ngModel)]="cfg.min_rate_pct"></label>
+    <label>Offer a run at the latest (h before deadline − drive)<input class="hub-input" type="number" min="0.5" max="24" step="0.5" [(ngModel)]="cfg.dispatch_lead_h"></label>
+    <label>Daily guarantee budget (0 = customer chooses)
+      <input class="hub-input" type="number" min="0" [(ngModel)]="cfg.guarantee_daily_budget"></label>
+    <div class="sf-factors">
+      <span>Price factor per window (share × factor)</span>
+      <label *ngFor="let w of windows">{{ w }} h<input class="hub-input" type="number" step="0.05" min="1" max="3" [(ngModel)]="cfg.factors[w]"></label>
+    </div>
+    <div class="sf-actions"><button class="hub-btn hub-btn--primary" [disabled]="saving" (click)="save()"><i class="bi bi-save"></i> Save</button></div>
+    <p class="hub-dim sf-note">The guarantee pays a driver the difference when a run leaves at its deadline before it is full. It is credited to the driver's wallet when the trip ends, and never goes over the daily budget.</p>
+  </div>
+</div>
+
+<div class="hub-card">
+  <div class="hub-card__head"><h5><i class="bi bi-box-seam"></i> Shipments</h5>
+    <button class="hub-btn hub-btn--sm" (click)="load()"><i class="bi bi-arrow-clockwise"></i> Refresh</button></div>
+  <div class="hub-table-wrap">
+    <table class="hub-table">
+      <thead><tr><th>Customer</th><th>Trip</th><th>Share</th><th>Price</th><th>Leaves by</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let s of shipments">
+          <td>{{ s.clientName || '—' }}</td>
+          <td>{{ s.from || '?' }} → {{ s.to || '?' }}</td>
+          <td class="nowrap">{{ s.sharePct }}% · {{ s.vehicleType }}</td>
+          <td class="nowrap">{{ s.price }} {{ s.currency }} <span class="hub-dim">/ {{ s.fullPrice }}</span></td>
+          <td class="nowrap">{{ s.deadlineMs | date:'EEE d MMM, HH:mm' }}</td>
+          <td><span class="hub-tag" [ngClass]="tone(s.status)">{{ statusLabel(s.status) }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div *ngIf="!loading && !shipments.length" class="hub-empty"><i class="bi bi-inbox"></i>No shared shipment right now.</div>
+  </div>
+</div>
+
+<div class="hub-card">
+  <div class="hub-card__head"><h5><i class="bi bi-truck"></i> Runs</h5><span class="hub-dim">Groups of shipments offered to drivers (first to accept takes it).</span></div>
+  <div class="hub-table-wrap">
+    <table class="hub-table">
+      <thead><tr><th>Status</th><th>Truck</th><th>Shipments</th><th>Full</th><th>Km</th><th>Payout</th><th>Guarantee</th><th>Why</th><th>Drivers asked</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let r of runs">
+          <td><span class="hub-tag" [ngClass]="tone(r.status)">{{ statusLabel(r.status) }}</span></td>
+          <td>{{ r.vehicleType }}</td><td>{{ r.count }}</td><td>{{ r.totalPct }}%</td><td>{{ r.routeKm }}</td>
+          <td class="nowrap">{{ r.payout }} {{ r.currency }}</td>
+          <td class="nowrap">{{ r.guarantee ? (r.guarantee + ' ' + r.currency) : '—' }}</td>
+          <td>{{ r.reason === 'filled' ? 'Full enough' : 'Deadline' }}</td>
+          <td>{{ r.offeredTo }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div *ngIf="!loading && !runs.length" class="hub-empty"><i class="bi bi-truck"></i>No run yet.</div>
+  </div>
+</div>
+
+<div class="hub-card">
+  <div class="hub-card__head"><h5><i class="bi bi-signpost-split"></i> Lanes</h5><span class="hub-dim">What the smart window learned: shared bookings and trucks per day on each lane (recent days count more).</span></div>
+  <div class="hub-table-wrap">
+    <table class="hub-table">
+      <thead><tr><th>Lane (pickup zone → drop zone)</th><th>Shared / day</th><th>Trucks / day</th><th>Shared total</th><th>Trucks total</th><th>Average share</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let l of lanes">
+          <td><code>{{ l.lane }}</code></td><td>{{ l.shipPerDay }}</td><td>{{ l.tripPerDay }}</td>
+          <td>{{ l.shipCount }}</td><td>{{ l.tripCount }}</td><td>{{ l.meanPct ? l.meanPct + '%' : '—' }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div *ngIf="!loading && !lanes.length" class="hub-empty"><i class="bi bi-signpost"></i>No lane data yet: it builds up with every trip.</div>
+  </div>
+</div>

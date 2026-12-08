@@ -1,0 +1,20 @@
+.ar { min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; background: var(--sh-paper); }
+.ar-card { width: 100%; max-width: 520px; background: var(--sh-card); border: 1px solid var(--sh-line); border-radius: var(--sh-r-lg); padding: 28px; }
+.ar-brand { font-size: .78rem; font-weight: 700; color: var(--sh-amber-700); letter-spacing: .04em; }
+.ar-brand span { font-family: var(--sh-font-display); font-weight: 900; color: var(--sh-ink-900); margin-right: 6px; }
+h1 { font-family: var(--sh-font-display); font-weight: 800; font-size: 1.5rem; color: var(--sh-ink-900); margin: 10px 0 6px; }
+.ar-lead { color: var(--sh-ink-500); font-size: .9rem; margin-bottom: 18px; }
+.ar-form { display: grid; gap: 14px; }
+.ar-form label { display: grid; gap: 5px; font-size: .82rem; font-weight: 650; color: var(--sh-ink-700); }
+.ar-form input, .ar-form select, .ar-form textarea { border: 1px solid var(--sh-line-2); border-radius: var(--sh-r-sm); padding: 9px 11px; font: inherit; font-weight: 400; background: var(--sh-card); color: var(--sh-ink-900); }
+.ar-form input:focus, .ar-form select:focus, .ar-form textarea:focus { outline: none; border-color: var(--sh-amber-500); box-shadow: var(--sh-ring); }
+.ar-btn { display: inline-block; text-align: center; background: var(--sh-amber-500); color: #17140D; border: 0; border-radius: var(--sh-r-sm); padding: 11px 18px; font-weight: 750; cursor: pointer; text-decoration: none; }
+.ar-btn:disabled { opacity: .6; cursor: wait; }
+.ar-err { color: var(--sh-danger); font-size: .84rem; }
+.ar-state { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--sh-line); border-radius: var(--sh-r-md); padding: 14px; margin-bottom: 16px; font-size: .88rem; color: var(--sh-ink-700); }
+.ar-state i { font-size: 1.3rem; }
+.ar-state--wait { border-color: var(--sh-amber-300); background: var(--sh-amber-50); }
+.ar-state--bad { border-color: var(--sh-danger-line); background: var(--sh-danger-bg); color: var(--sh-danger); }
+.ar-dim { color: var(--sh-ink-500); font-size: .82rem; }
+.ar-acc { margin-top: 18px; }
+.ar-link { border: 0; background: none; padding: 0; color: var(--sh-amber-700); font-weight: 650; cursor: pointer; text-decoration: underline; }

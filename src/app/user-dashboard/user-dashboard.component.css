@@ -7,7 +7,7 @@
 .ud {
   --ud-side: 256px;
   min-height: 100vh;
-  background: #F7F6F3;
+  background: var(--sh-paper);
   color: var(--sh-ink-700);
   font-family: var(--sh-font-body);
   font-size: 14px;
@@ -25,13 +25,13 @@
 .ud-iconbtn:hover { background: var(--sh-card-2); color: var(--sh-ink-900); }
 
 /* ---------- simple bar (access request) ---------- */
-.ud-bar { position: sticky; top: 0; z-index: 50; height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--sh-line); }
+.ud-bar { position: sticky; top: 0; z-index: 50; height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: var(--sh-card); border-bottom: 1px solid var(--sh-line); }
 .ud-bar__mail { color: var(--sh-ink-500); font-size: 0.86rem; }
 
 /* ---------- sidebar ---------- */
 .ud-side {
   position: fixed; inset: 0 auto 0 0; width: var(--ud-side); z-index: 60;
-  background: #fff; border-right: 1px solid var(--sh-line);
+  background: var(--sh-card); border-right: 1px solid var(--sh-line);
   display: flex; flex-direction: column; padding: 20px 14px 14px;
 }
 .ud-side__brand { display: flex; align-items: center; gap: 8px; padding: 0 8px 20px; }
@@ -79,7 +79,7 @@
 .ud-head p { margin: 6px 0 0; color: var(--sh-ink-500); font-size: 0.92rem; }
 .ud-head__actions { display: flex; gap: 8px; }
 
-.ud-btn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--sh-line-2); background: #fff; color: var(--sh-ink-900); font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: background var(--sh-t-fast), border-color var(--sh-t-fast); }
+.ud-btn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--sh-line-2); background: var(--sh-card); color: var(--sh-ink-900); font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: background var(--sh-t-fast), border-color var(--sh-t-fast); }
 .ud-btn:hover { background: var(--sh-card-2); }
 .ud-btn--primary { background: var(--sh-amber-500); border-color: var(--sh-amber-500); color: #17140D; }
 .ud-btn--primary:hover { background: var(--sh-amber-600); border-color: var(--sh-amber-600); }
@@ -90,7 +90,7 @@
 .ud-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
 .ud-stat {
   display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 14px; row-gap: 2px; align-items: center;
-  text-align: left; background: #fff; border: 1px solid var(--sh-line); border-radius: 14px; padding: 18px; cursor: pointer;
+  text-align: left; background: var(--sh-card); border: 1px solid var(--sh-line); border-radius: 14px; padding: 18px; cursor: pointer;
   box-shadow: 0 1px 2px rgba(23, 20, 13, .04); transition: border-color var(--sh-t-fast), box-shadow var(--sh-t-fast);
 }
 .ud-stat:hover { border-color: var(--sh-line-2); box-shadow: 0 4px 14px -6px rgba(23, 20, 13, .12); }
@@ -105,7 +105,7 @@
 /* panels */
 .ud-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
 .ud-aside { display: flex; flex-direction: column; gap: 16px; }
-.ud-panel { background: #fff; border: 1px solid var(--sh-line); border-radius: 14px; padding: 20px; box-shadow: 0 1px 2px rgba(23, 20, 13, .04); }
+.ud-panel { background: var(--sh-card); border: 1px solid var(--sh-line); border-radius: 14px; padding: 20px; box-shadow: 0 1px 2px rgba(23, 20, 13, .04); }
 .ud-panel--tight { padding: 8px; }
 .ud-panel__h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .ud-panel__h h2 { font-size: 1.02rem; font-weight: 700; }
@@ -153,7 +153,7 @@
   .ud-cols { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
-  .ud-mbar { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 55; height: 58px; padding: 0 12px; background: #fff; border-bottom: 1px solid var(--sh-line); }
+  .ud-mbar { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 55; height: 58px; padding: 0 12px; background: var(--sh-card); border-bottom: 1px solid var(--sh-line); }
   .ud-side { transform: translateX(-100%); transition: transform var(--sh-t-base); box-shadow: 0 0 40px rgba(0, 0, 0, .18); }
   .ud--menu .ud-side { transform: none; }
   .ud-scrim { display: block; position: fixed; inset: 0; z-index: 58; background: rgba(15, 18, 24, .35); }
@@ -215,3 +215,14 @@
 .ud-banwall__card { animation: none; }
   .ud-nav button::after { transition: none; }
 }
+
+/* Shnell Business: black and gold, as in the presentation video. The dark
+   tokens come from styles.css [data-theme="dark"]; a soft gold glow on top. */
+.ud[data-theme="dark"] {
+  background:
+    radial-gradient(900px 480px at 85% -8%, rgba(255, 193, 7, 0.10), transparent 70%),
+    radial-gradient(700px 420px at -10% 110%, rgba(255, 193, 7, 0.05), transparent 70%),
+    var(--sh-paper);
+  background-attachment: fixed;
+}
+.ud[data-theme="dark"] .ud-logo__tag { color: #17140D; background: var(--sh-amber-500); border-color: var(--sh-amber-500); }

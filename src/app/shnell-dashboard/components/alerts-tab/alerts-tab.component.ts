@@ -18,6 +18,7 @@ export const ALERT_TYPES: Record<string, { label: string; icon: string }> = {
   endpoint_down:       { label: 'Service down',            icon: 'bi-hdd-network' },
   wallet_legacy_value: { label: 'Wallet value to check',   icon: 'bi-wallet2' },
   business_request:    { label: 'Business access request', icon: 'bi-building-add' },
+  admin_request:       { label: 'Country admin request',   icon: 'bi-shield-lock-fill' },
 };
 
 export function alertType(t: string) { return ALERT_TYPES[t] || { label: (t || 'alert').replace(/_/g, ' '), icon: 'bi-bell' }; }

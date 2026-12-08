@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { CanActivate, Router, UrlTree } from '@angular/router';
 import { Auth, authState, signOut } from '@angular/fire/auth';
 import { Firestore, doc, getDoc } from '@angular/fire/firestore';
+import { Functions, httpsCallable } from '@angular/fire/functions';
 import { firstValueFrom, of } from 'rxjs';
 import { timeout, catchError } from 'rxjs/operators';
 
@@ -43,7 +44,7 @@ async function accountBanned(firestore: Firestore, uid: string): Promise<boolean
  */
 @Injectable({ providedIn: 'root' })
 export class AdminGuard implements CanActivate {
-  constructor(private auth: Auth, private firestore: Firestore, private router: Router) {}
+  constructor(private auth: Auth, private firestore: Firestore, private router: Router, private functions: Functions) {}
 
   async canActivate(): Promise<boolean | UrlTree> {
     const user = await currentUserOrWait(this.auth);
@@ -61,7 +62,16 @@ export class AdminGuard implements CanActivate {
       const snap = await getDoc(doc(this.firestore, 'users', user.uid));
       const role = (snap.exists() ? (snap.data() as any)?.role : '')
         ?.toString().trim().toLowerCase();
+      if (role === 'country_admin') return this.router.createUrlTree(['/country-admin']);
       if (role !== 'admin') return this.router.createUrlTree(['/app']);
+      // One super admin: the server says whether this "admin" is the one.
+      try {
+        const me: any = (await httpsCallable(this.functions, 'adminWhoAmI')({})).data;
+        if (me?.kind === 'country') return this.router.createUrlTree(['/country-admin']);
+      } catch (err: any) {
+        if (String(err?.code || '').includes('permission-denied')) return this.router.createUrlTree(['/app']);
+        // Network blip: the server re-checks every admin call anyway.
+      }
       return true;
     } catch (err) {
       console.error('AdminGuard error:', err);
@@ -134,6 +144,36 @@ export class ApprovedCompanyGuard implements CanActivate {
     } catch (err) {
       console.error('ApprovedCompanyGuard error:', err);
       return this.router.createUrlTree(['/app']);
+    }
+  }
+}
+
+/**
+ * Country admin console (/country-admin): role "country_admin" only. The
+ * page is a convenience: every piece of data comes from the region
+ * callables, which check the account again on each call.
+ */
+@Injectable({ providedIn: 'root' })
+export class CountryAdminGuard implements CanActivate {
+  constructor(private auth: Auth, private firestore: Firestore, private router: Router) {}
+
+  async canActivate(): Promise<boolean | UrlTree> {
+    const user = await currentUserOrWait(this.auth);
+    if (!user) return this.router.createUrlTree(['/sign-in']);
+    try {
+      const snap = await getDoc(doc(this.firestore, 'users', user.uid));
+      const data: any = snap.exists() ? snap.data() : null;
+      if (isUserBanned(data)) {
+        await signOut(this.auth).catch(() => {});
+        return this.router.createUrlTree(['/sign-in'], { queryParams: { banned: 1 } });
+      }
+      const role = String(data?.role || '').trim().toLowerCase();
+      if (role === 'country_admin') return true;
+      if (role === 'admin') return this.router.createUrlTree(['/home-admin'], { queryParams: { tab: 'countries' } });
+      return this.router.createUrlTree(['/admin-request']);
+    } catch (err) {
+      console.error('CountryAdminGuard error:', err);
+      return this.router.createUrlTree(['/sign-in']);
     }
   }
 }

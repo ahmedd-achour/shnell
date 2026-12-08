@@ -6,7 +6,7 @@
       <div class="bz-dim">
         <span class="bz-mono">{{ trip.orderId | slice:0:12 }}</span> · {{ trip.stopCount }} arrêt(s) ·
         <b>{{ trip.price | number:'1.0-2' }} {{ trip.currency }}</b>
-        <span class="bz-tag tone-ok bz-small" *ngIf="trip.viaReturn">Trajet retour −50 %</span>
+        <span class="bz-tag tone-ok bz-small" *ngIf="trip.viaReturn">Trajet retour</span>
       </div>
     </div>
     <span class="bz-flex"></span>

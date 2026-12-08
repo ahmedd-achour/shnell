@@ -1,0 +1,91 @@
+<div *ngIf="error" class="ad-msg ad-msg--err" role="alert"><i class="bi bi-exclamation-triangle-fill"></i> {{ error }}</div>
+<div *ngIf="done" class="ad-msg ad-msg--ok" role="status"><i class="bi bi-check-circle-fill"></i> {{ done }}</div>
+
+<div class="hub-kpis">
+  <div class="hub-kpi" [class.hub-kpi--alert]="pendingCount > 0">
+    <div class="hub-kpi__label"><i class="bi bi-person-plus-fill"></i> Requests waiting</div>
+    <div class="hub-kpi__value">{{ pendingCount }}</div>
+  </div>
+  <div class="hub-kpi">
+    <div class="hub-kpi__label"><i class="bi bi-globe2"></i> Country admins</div>
+    <div class="hub-kpi__value">{{ countryAdmins.length }}</div>
+  </div>
+  <div class="hub-kpi">
+    <div class="hub-kpi__label"><i class="bi bi-shield-lock-fill"></i> Super admin</div>
+    <div class="hub-kpi__value">{{ supers.length }}</div>
+    <div class="hub-kpi__sub">always one</div>
+  </div>
+</div>
+
+<!-- Requests -->
+<div class="hub-card">
+  <div class="hub-card__head">
+    <h5><i class="bi bi-person-plus-fill"></i> Admin requests</h5>
+    <div class="hub-seg">
+      <button [class.on]="filter === 'pending'" (click)="filter = 'pending'">Waiting<span class="n">{{ pendingCount }}</span></button>
+      <button [class.on]="filter === 'all'" (click)="filter = 'all'">All<span class="n">{{ requests.length }}</span></button>
+    </div>
+  </div>
+  <div class="hub-table-wrap">
+    <table class="hub-table">
+      <thead><tr><th>Person</th><th>Asked for</th><th>Note</th><th>Status</th><th>Country to give</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let r of shownRequests">
+          <td><strong>{{ r.name }}</strong><div class="hub-dim">{{ r.email }}{{ r.phone ? ' · ' + r.phone : '' }}</div></td>
+          <td class="nowrap">{{ flag(r.country) }} {{ countryName(r.country) }}<div class="hub-dim">{{ ms(r.createdAt) | date:'short' }}</div></td>
+          <td class="ad-note">{{ r.note || '—' }}</td>
+          <td><span class="hub-tag" [ngClass]="statusTone(r.status)">{{ statusLabel(r.status) }}</span></td>
+          <td>
+            <select *ngIf="r.status === 'pending'" class="hub-select" [(ngModel)]="pick[r.uid]" [attr.aria-label]="'Country for ' + r.name">
+              <option *ngFor="let c of countries" [value]="c.code">{{ c.name }}</option>
+            </select>
+          </td>
+          <td class="ad-actions">
+            <ng-container *ngIf="r.status === 'pending'">
+              <button class="hub-btn hub-btn--sm hub-btn--success" [disabled]="busy === r.uid" (click)="act(r.uid, r.name, 'approve')"><i class="bi bi-check-lg"></i> Approve</button>
+              <button class="hub-btn hub-btn--sm" [disabled]="busy === r.uid" (click)="act(r.uid, r.name, 'reject')">Reject</button>
+            </ng-container>
+            <button *ngIf="r.status !== 'banned'" class="hub-btn hub-btn--sm hub-btn--danger" [disabled]="busy === r.uid" (click)="act(r.uid, r.name, 'ban')"><i class="bi bi-slash-circle"></i> Ban</button>
+            <button *ngIf="r.status === 'banned'" class="hub-btn hub-btn--sm" [disabled]="busy === r.uid" (click)="act(r.uid, r.name, 'unban')">Unban</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div *ngIf="!loading && !shownRequests.length" class="hub-empty"><i class="bi bi-inbox"></i>{{ filter === 'pending' ? 'No request waiting.' : 'No request yet.' }}</div>
+    <div *ngIf="loading" class="hub-empty"><i class="bi bi-hourglass-split"></i>Loading…</div>
+  </div>
+</div>
+
+<!-- Admins -->
+<div class="hub-card">
+  <div class="hub-card__head"><h5><i class="bi bi-globe2"></i> Country admins</h5><span class="hub-dim">They see and manage only their country.</span></div>
+  <div class="hub-table-wrap">
+    <table class="hub-table">
+      <thead><tr><th>Admin</th><th>Country</th><th>Move to</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let a of countryAdmins">
+          <td><strong>{{ a.name || 'No name' }}</strong><div class="hub-dim">{{ a.email }}</div></td>
+          <td class="nowrap">{{ flag(a.country) }} {{ countryName(a.country) }}</td>
+          <td>
+            <select class="hub-select" [(ngModel)]="pick[a.uid]" [attr.aria-label]="'New country for ' + a.name">
+              <option *ngFor="let c of countries" [value]="c.code">{{ c.name }}</option>
+            </select>
+          </td>
+          <td class="ad-actions">
+            <button class="hub-btn hub-btn--sm" [disabled]="busy === a.uid || pick[a.uid] === a.country" (click)="act(a.uid, a.name, 'set_country')">Move</button>
+            <button class="hub-btn hub-btn--sm" [disabled]="busy === a.uid" (click)="act(a.uid, a.name, 'revoke')">Remove</button>
+            <button class="hub-btn hub-btn--sm hub-btn--danger" [disabled]="busy === a.uid" (click)="act(a.uid, a.name, 'ban')"><i class="bi bi-slash-circle"></i> Ban</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div *ngIf="!loading && !countryAdmins.length" class="hub-empty"><i class="bi bi-globe2"></i>No country admin yet. Approve a request above.</div>
+  </div>
+</div>
+
+<div class="hub-card">
+  <div class="hub-card__head"><h5><i class="bi bi-shield-lock-fill"></i> Super admin</h5><span class="hub-dim">The only account with access to every country. It cannot be changed from here.</span></div>
+  <div class="hub-card__body">
+    <div *ngFor="let a of supers"><strong>{{ a.name || 'No name' }}</strong> <span class="hub-dim">{{ a.email }}</span></div>
+  </div>
+</div>

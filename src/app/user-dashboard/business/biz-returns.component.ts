@@ -19,8 +19,8 @@ const REQ_STATE: Record<string, { label: string; tone: string }> = {
 const newFormStop = (): FormStop => ({ address: '', lat: null, lng: null, name: '', phone: '', description: '' });
 
 /**
- * Shnell Business → Trajets retour: drivers' ways back with free space, at
- * 50 % of the normal price — the client app's "return deals", same server
+ * Shnell Business → Trajets retour: drivers' ways back with free space, priced
+ * on the share of the truck the load takes — the client app's "return deals", same server
  * (quoteReturnSeat -> requestReturnSeat -> the driver accepts or declines).
  * An accepted request becomes a normal trip in "Trajets en cours".
  */

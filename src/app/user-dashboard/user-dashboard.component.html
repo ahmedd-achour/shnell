@@ -1,4 +1,4 @@
-<div class="ud" [class.ud--locked]="banned" [class.ud--app]="biz.enabled === true" [class.ud--menu]="menuOpen">
+<div class="ud" data-theme="dark" [class.ud--locked]="banned" [class.ud--app]="biz.enabled === true" [class.ud--menu]="menuOpen">
 
   <!-- ============ BAN WALL — immediate, refresh-free lockout ============ -->
   <div class="ud-banwall" *ngIf="banned" role="alertdialog" aria-modal="true">
@@ -56,7 +56,7 @@
         </button>
         <button [class.on]="view === 'returns'" (click)="setView('returns')">
           <i class="bi bi-arrow-return-left"></i><span>Trajets retour</span>
-          <span class="ud-menu__pill">−50 %</span>
+          <span class="ud-menu__pill">Retours</span>
         </button>
 
         <span class="ud-menu__group">Gestion</span>
@@ -166,7 +166,7 @@
               </button>
               <button class="ud-row" (click)="setView('returns')">
                 <span class="ud-stat__ic ic-green"><i class="bi bi-arrow-return-left"></i></span>
-                <div><b>Trajets retour</b><span>Une place dans un camion qui rentre, moitié prix</span></div>
+                <div><b>Trajets retour</b><span>Une place dans un camion qui rentre, au prix de la place occupée</span></div>
                 <i class="bi bi-chevron-right"></i>
               </button>
               <button class="ud-row" (click)="showVideo = !showVideo">

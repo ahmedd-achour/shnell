@@ -48,9 +48,20 @@
     <div class="bz-kpi"><span class="bz-kpi__n">{{ summary.canceled }}</span><span class="bz-kpi__l">Annulées / expirées</span></div>
   </div>
 
-  <div class="bz-card" style="margin-bottom: 14px;" *ngIf="byMonth.length > 1">
-    <div class="bz-card__h"><i class="bi bi-calendar3"></i> Par mois (livrées)</div>
-    <table class="bz-table">
+  <div class="bz-card bz-chart" style="margin-bottom: 14px;" *ngIf="byMonth.length">
+    <div class="bz-card__h"><i class="bi bi-bar-chart-fill"></i> Commandes livrées par mois
+      <span class="bz-flex"></span>
+      <button class="bz-btn bz-btn--sm" (click)="showMonthTable = !showMonthTable">{{ showMonthTable ? 'Voir le graphique' : 'Voir en tableau' }}</button>
+    </div>
+    <div class="bz-bars" *ngIf="!showMonthTable" role="img" [attr.aria-label]="'Commandes livrées par mois'">
+      <div class="bz-bar" *ngFor="let m of chart" [class.bz-bar--last]="m.last"
+           [title]="m.label + ' : ' + m.orders + ' commande(s), ' + (m.spent | number:'1.0-0') + ' ' + summary.currency">
+        <span class="bz-bar__v">{{ m.orders }}</span>
+        <span class="bz-bar__fill" [style.height.%]="m.pct"></span>
+        <span class="bz-bar__l">{{ m.label }}</span>
+      </div>
+    </div>
+    <table class="bz-table" *ngIf="showMonthTable">
       <thead><tr><th>Mois</th><th>Livraisons</th><th>Montant</th></tr></thead>
       <tbody><tr *ngFor="let m of byMonth"><td>{{ m.month }}</td><td>{{ m.orders }}</td><td><b>{{ m.spent | number:'1.0-2' }}</b> {{ summary.currency }}</td></tr></tbody>
     </table>
@@ -64,7 +75,7 @@
         <thead><tr><th>Date</th><th>Trajet</th><th>Véhicules</th><th>Source</th><th>État</th><th>Chauffeur</th><th>Prix</th></tr></thead>
         <tbody>
           <tr *ngFor="let r of shown; trackBy: trackId">
-            <td class="bz-nowrap">{{ r.atMs | date:'dd/MM/yy HH:mm' }}<div class="bz-mono">{{ r.id | slice:0:14 }}</div></td>
+            <td class="bz-nowrap">{{ r.atMs | date:'dd/MM/yy HH:mm' }}<div class="bz-mono">{{ r.ref || (r.id | slice:0:14) }}</div></td>
             <td><div class="bz-trunc" [title]="r.pickup">{{ r.pickup || '—' }}</div><div class="bz-dim">→ {{ r.stops }} arrêt(s)</div></td>
             <td><span class="bz-dim">{{ r.types }}</span></td>
             <td><span class="bz-tag tone-muted">{{ r.source }}</span></td>

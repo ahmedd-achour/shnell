@@ -317,6 +317,8 @@ export class BizService {
         quoteId: t.quote?.quoteId,
         scheduleAtMs: scheduleMs > Date.now() ? scheduleMs : undefined,
         notes: t.notes.trim() || undefined,
+        // The trip's name is the company's reference unless it is the default "Trajet N".
+        clientRef: /^Trajet \d+$/.test(t.title.trim()) ? undefined : t.title.trim().slice(0, 60) || undefined,
         category: 'eco',
       },
       stops: t.stops.map((s) => ({
@@ -588,7 +590,7 @@ export class BizService {
           from: point(m.from), to: point(m.to), routeKm: Number(m.routeKm) || 0,
           startAtMs: Number(m.startAtMs) || 0, expiresAtMs: Number(m.expiresAtMs) || 0,
           availablePct: Math.max(0, Math.min(100, pct('freePct') - pct('bookedPct') - pct('heldPct'))),
-          vehicleType: String(m.vehicleType || ''), discountPct: Number(m.discountPct) || 50,
+          vehicleType: String(m.vehicleType || ''), discountPct: Number(m.discountPct) || 0,
         };
       }).filter((r) => r.availablePct > 0 && r.driverId !== this.uid)),
       (e) => console.warn('[biz] returns', e),

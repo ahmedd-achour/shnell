@@ -5,7 +5,7 @@
  */
 
 /** Trips waiting for a driver at the same time (functions/lib/business.js). */
-export const BIZ_MAX_TRIPS = 50;
+export const BIZ_MAX_TRIPS = 100;
 export const BIZ_MAX_STOPS = 20;
 
 export interface BizStop {
@@ -39,14 +39,14 @@ export interface BizQuote {
   expiresAtMs: number;
   /** geometry + types this quote was made for (stale when it differs). */
   sig: string;
-  /** Drivers already heading this way, half price (functions/lib/returns.js matchReturns). */
+  /** Drivers already heading this way, priced on the space taken (functions/lib/returns.js matchReturns). */
   returnDeals?: ReturnMatch[];
 }
 
 /** A point of a return trip (lat/lng + label). */
 export interface DealPoint { lat: number; lng: number; label: string; }
 
-/** return_trips/{id}: a driver's way back with free space, sold at -50 %. */
+/** return_trips/{id}: a driver's way back with free space, sold by the share of the truck taken. */
 export interface ReturnOffer {
   id: string;
   driverId: string;
@@ -192,7 +192,7 @@ export interface LiveTrip {
   ownFleet: boolean;
   /** Own driver who declined this trip (it is unassigned again). */
   fleetDeclinedBy: string | null;
-  /** A driver's return trip this account asked for (half price). */
+  /** A driver's return trip this account asked for (priced on the space taken). */
   viaReturn: boolean;
   pickupLat: number | null;
   pickupLng: number | null;

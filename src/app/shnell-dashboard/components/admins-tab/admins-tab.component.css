@@ -1,0 +1,5 @@
+.ad-msg { border-radius: var(--sh-r-sm); padding: 10px 14px; margin-bottom: 14px; font-size: 0.85rem; }
+.ad-msg--err { background: var(--sh-danger-bg); border: 1px solid var(--sh-danger-line); color: var(--sh-danger); }
+.ad-msg--ok { background: var(--sh-success-bg); border: 1px solid var(--sh-success-line); color: var(--sh-success); }
+.ad-note { max-width: 260px; white-space: pre-wrap; color: var(--sh-ink-500); font-size: 0.78rem; }
+.ad-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }

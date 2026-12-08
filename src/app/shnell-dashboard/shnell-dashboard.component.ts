@@ -25,14 +25,17 @@ import { DispatchOrderTabComponent } from './components/dispatch-order-tab/dispa
 import { UnmatchedOrdersTabComponent } from './components/unmatched-orders-tab/unmatched-orders-tab.component';
 import { AssistantTabComponent } from './components/assistant-tab/assistant-tab.component';
 import { BusinessRequestsTabComponent } from './components/business-requests-tab/business-requests-tab.component';
+import { AdminsTabComponent } from './components/admins-tab/admins-tab.component';
+import { SharedFreightTabComponent } from './components/shared-freight-tab/shared-freight-tab.component';
+import { CountryConsoleComponent } from './components/country-console/country-console.component';
 
 import { adminPage } from './admin-pages';
 import { VerificationsTabComponent } from './components/verifications-tab/verifications-tab.component';
 
-export type DashboardTab = 'overview' | 'users' | 'vehicles' | 'verifications' | 'deals' | 'live-map' | 'account' | 'settings' | 'notifications' | 'dispatch-order' | 'unmatched' | 'finance' | 'activity' | 'alerts' | 'assistant' | 'business';
+export type DashboardTab = 'overview' | 'users' | 'vehicles' | 'verifications' | 'deals' | 'live-map' | 'account' | 'settings' | 'notifications' | 'dispatch-order' | 'unmatched' | 'finance' | 'activity' | 'alerts' | 'assistant' | 'business' | 'admins' | 'countries' | 'shared-freight';
 
 const TABS: DashboardTab[] = ['overview', 'users', 'vehicles', 'verifications', 'deals', 'live-map', 'account', 'settings',
-  'notifications', 'dispatch-order', 'unmatched', 'finance', 'activity', 'alerts', 'assistant', 'business'];
+  'notifications', 'dispatch-order', 'unmatched', 'finance', 'activity', 'alerts', 'assistant', 'business', 'admins', 'countries', 'shared-freight'];
 
 @Component({
   selector: 'app-shnell-dashboard',
@@ -56,7 +59,10 @@ const TABS: DashboardTab[] = ['overview', 'users', 'vehicles', 'verifications', 
     DispatchOrderTabComponent,
     UnmatchedOrdersTabComponent,
     AssistantTabComponent,
-    BusinessRequestsTabComponent
+    BusinessRequestsTabComponent,
+    AdminsTabComponent,
+    SharedFreightTabComponent,
+    CountryConsoleComponent
   ],
   templateUrl: './shnell-dashboard.component.html',
   styleUrls: ['./shnell-dashboard.component.css']

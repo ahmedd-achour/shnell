@@ -75,6 +75,12 @@ export class SignInComponent implements OnInit, OnDestroy {
   private timer: any = null;
   private userUnsub?: () => void;
 
+  /** Only known pages may be a return address (no open redirect). */
+  get nextUrl(): string {
+    const n = this.route.snapshot.queryParamMap.get('next') || '';
+    return ['/admin-request'].includes(n) ? n : '';
+  }
+
   constructor(private router: Router, private route: ActivatedRoute) {
     this.initForm();
     if (this.route.snapshot.queryParamMap.get('banned') === '1') {
@@ -188,6 +194,14 @@ export class SignInComponent implements OnInit, OnDestroy {
       console.error('[sign-in] profile sync failed', e);
     }
     if (await this.blockIfBanned(user.uid)) return;
+    if (String(data?.role || '').toLowerCase() === 'country_admin') {
+      await this.router.navigateByUrl('/country-admin');
+      return;
+    }
+    if (this.nextUrl) {
+      await this.router.navigateByUrl(this.nextUrl);
+      return;
+    }
     if (data?.isPhoneVerified === true || String(data?.role || '').toLowerCase() === 'admin') {
       await this.router.navigateByUrl('/app');
       return;
@@ -316,7 +330,9 @@ export class SignInComponent implements OnInit, OnDestroy {
         role = (snap.exists() ? (snap.data() as any)?.role : '')?.toString().trim().toLowerCase() || '';
       } catch { /* non-blocking */ }
 
-      await this.router.navigateByUrl(role === 'admin' ? '/home-admin' : '/app');
+      await this.router.navigateByUrl(role === 'admin' ? '/home-admin'
+        : role === 'country_admin' ? '/country-admin'
+        : this.nextUrl || '/app');
     } catch (error: any) {
       this.isSubmissionInProgress = false;
       console.error('Sign-in error:', error);

@@ -117,7 +117,7 @@
         </div>
 
         <div class="wz-returns" *ngIf="!quoting && returnDeals.length">
-          <h3 class="wz-sub"><i class="bi bi-arrow-return-left"></i> Trajets retour sur votre route, moitié prix</h3>
+          <h3 class="wz-sub"><i class="bi bi-arrow-return-left"></i> Trajets retour sur votre route, au prix de la place occupée</h3>
           <div class="wz-ret" *ngFor="let d of returnDeals">
             <img [src]="img(d.vehicleType)" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
             <div class="wz-ret__main">

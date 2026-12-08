@@ -22,7 +22,7 @@ export const BIZ_SECTORS: { id: string; label: string }[] = [
 export const BIZ_VOLUMES = ['1-20', '20-100', '100-500', '500+'];
 export const BIZ_NEEDS: { id: string; label: string; icon: string }[] = [
   { id: 'web', label: 'Réserver des trajets depuis le web', icon: 'bi-window-stack' },
-  { id: 'returns', label: 'Profiter des trajets retour (-50 %)', icon: 'bi-arrow-return-left' },
+  { id: 'returns', label: 'Profiter des trajets retour', icon: 'bi-arrow-return-left' },
   { id: 'fleet', label: 'Gérer mes propres chauffeurs', icon: 'bi-truck' },
   { id: 'cod', label: 'Paiement à la livraison', icon: 'bi-cash-coin' },
   { id: 'scheduled', label: 'Trajets programmés', icon: 'bi-calendar-check' },

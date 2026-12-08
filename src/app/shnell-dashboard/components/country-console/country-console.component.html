@@ -1,0 +1,273 @@
+<div class="cc">
+  <!-- Country + pages -->
+  <div class="cc-top">
+    <div class="cc-country">
+      <span class="cc-flag" aria-hidden="true">{{ flag(country) }}</span>
+      <div>
+        <div class="cc-country__name">{{ countryName(country) }}</div>
+        <div class="cc-country__sub">{{ superMode ? 'Viewing as super admin' : 'Your country' }}</div>
+      </div>
+      <select *ngIf="superMode" class="hub-select cc-pick" [ngModel]="country" (ngModelChange)="setCountry($event)" aria-label="Country">
+        <option *ngFor="let c of countries" [value]="c.code">{{ c.name }}</option>
+      </select>
+    </div>
+    <nav class="cc-tabs" aria-label="Country pages">
+      <button *ngFor="let p of pages" type="button" [class.on]="page === p.id" (click)="go(p.id)">
+        <i class="bi {{ p.icon }}"></i> {{ p.label }}
+      </button>
+    </nav>
+  </div>
+
+  <p class="cc-help">{{ pageInfo.help }}</p>
+
+  <div *ngIf="error" class="cc-error" role="alert"><i class="bi bi-exclamation-triangle-fill"></i> {{ error }}</div>
+  <div *ngIf="loading && page !== 'map'" class="hub-empty"><i class="bi bi-hourglass-split"></i>Loading…</div>
+
+  <!-- HOME -->
+  <ng-container *ngIf="page === 'home' && overview && !loading">
+    <div class="hub-kpis">
+      <div class="hub-kpi hub-kpi--click" (click)="go('drivers')">
+        <div class="hub-kpi__label"><i class="bi bi-people-fill"></i> Drivers</div>
+        <div class="hub-kpi__value">{{ overview.drivers.total }}</div>
+        <div class="hub-kpi__sub">{{ overview.drivers.verified }} verified · {{ overview.drivers.banned }} blocked</div>
+      </div>
+      <div class="hub-kpi hub-kpi--click" (click)="go('map')">
+        <div class="hub-kpi__label"><i class="bi bi-broadcast"></i> Online now</div>
+        <div class="hub-kpi__value">{{ overview.drivers.online }}</div>
+        <div class="hub-kpi__sub">drivers ready to work</div>
+      </div>
+      <div class="hub-kpi">
+        <div class="hub-kpi__label"><i class="bi bi-receipt"></i> Orders · 30 days</div>
+        <div class="hub-kpi__value">{{ overview.orders.total }}</div>
+        <div class="hub-kpi__sub">{{ overview.orders.accepted }} taken · {{ overview.orders.canceled }} canceled · {{ overview.orders.waiting }} without driver</div>
+      </div>
+      <div class="hub-kpi">
+        <div class="hub-kpi__label"><i class="bi bi-cash-stack"></i> Trip value · 30 days</div>
+        <div class="hub-kpi__value">{{ overview.orders.gmv | number:'1.0-2' }} <small>{{ overview.currency }}</small></div>
+        <div class="hub-kpi__sub">orders a driver took</div>
+      </div>
+      <div class="hub-kpi" [class.hub-kpi--alert]="overview.drivers.vehiclesToCheck > 0">
+        <div class="hub-kpi__label"><i class="bi bi-truck"></i> Vehicles to check</div>
+        <div class="hub-kpi__value">{{ overview.drivers.vehiclesToCheck }}</div>
+        <div class="hub-kpi__sub">waiting for approval</div>
+      </div>
+    </div>
+
+    <div class="hub-grid-2">
+      <div class="hub-card">
+        <div class="hub-card__head"><h5><i class="bi bi-bar-chart-fill"></i> Orders per day</h5><span class="hub-dim">last 30 days</span></div>
+        <div class="hub-card__body">
+          <div class="cc-bars" role="img" [attr.aria-label]="'Orders per day, last 30 days, total ' + overview.orders.total">
+            <div *ngFor="let d of days" class="cc-bar" [title]="d.day + ': ' + d.n + ' order(s)'">
+              <span [style.height.%]="d.pct" [class.zero]="!d.n"></span>
+            </div>
+          </div>
+          <div class="cc-bars__axis"><span>{{ days[0].day | slice:5 }}</span><span>today</span></div>
+        </div>
+      </div>
+
+      <div class="hub-card">
+        <div class="hub-card__head"><h5><i class="bi bi-wallet2"></i> Money · 30 days</h5></div>
+        <div class="hub-card__body">
+          <div *ngIf="!moneyRows(overview.money).length" class="hub-dim">No money movement yet.</div>
+          <table *ngIf="moneyRows(overview.money).length" class="hub-table">
+            <thead><tr><th>Currency</th><th class="num">Commission earned</th><th class="num">Top-ups</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let m of moneyRows(overview.money)">
+                <td>{{ m.cur }}</td><td class="num">{{ m.commission | number:'1.2-2' }}</td><td class="num">{{ m.recharge | number:'1.2-2' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="hub-grid-2">
+      <div class="hub-card">
+        <div class="hub-card__head"><h5><i class="bi bi-truck"></i> Approved vehicles by type</h5></div>
+        <div class="hub-card__body">
+          <div *ngIf="!rows(overview.drivers.byVehicle).length" class="hub-dim">No approved vehicle yet.</div>
+          <div *ngFor="let r of rows(overview.drivers.byVehicle)" class="cc-hrow">
+            <span class="cc-hrow__label">{{ vehicleName(r.key) }}</span>
+            <span class="cc-hrow__track"><span [style.width.%]="r.pct"></span></span>
+            <span class="cc-hrow__n">{{ r.n }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="hub-card">
+        <div class="hub-card__head"><h5><i class="bi bi-toggles"></i> Services</h5><button class="hub-btn hub-btn--sm" (click)="go('services')">Change</button></div>
+        <div class="hub-card__body">
+          <div *ngFor="let k of serviceKeys" class="cc-svc-line">
+            <i class="bi {{ serviceText(k).icon }}"></i> {{ serviceText(k).label }}
+            <span class="hub-tag" [ngClass]="services[k] ? 'tone-success' : 'tone-muted'">{{ services[k] ? 'Open' : 'Closed' }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- DRIVERS -->
+  <ng-container *ngIf="page === 'drivers' && !loading">
+    <div class="hub-card">
+      <div class="hub-card__head">
+        <div class="hub-seg">
+          <button [class.on]="driverFilter === 'all'" (click)="driverFilter = 'all'">All<span class="n">{{ count('all') }}</span></button>
+          <button [class.on]="driverFilter === 'online'" (click)="driverFilter = 'online'">Online<span class="n">{{ count('online') }}</span></button>
+          <button [class.on]="driverFilter === 'unverified'" (click)="driverFilter = 'unverified'">Not verified<span class="n">{{ count('unverified') }}</span></button>
+          <button [class.on]="driverFilter === 'banned'" (click)="driverFilter = 'banned'">Blocked<span class="n">{{ count('banned') }}</span></button>
+        </div>
+        <input class="hub-input hub-input--search" [(ngModel)]="driverSearch" placeholder="Search a name, phone or plate" aria-label="Search drivers">
+      </div>
+      <div class="hub-table-wrap">
+        <table class="hub-table">
+          <thead><tr><th>Driver</th><th>Status</th><th>Vehicles</th><th class="num">Trips</th><th class="num">Rating</th><th class="num">Balance</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let d of shownDrivers" (click)="openDriver = d" class="cc-click">
+              <td><strong>{{ d.name || 'No name' }}</strong><div class="hub-dim">{{ d.phone || d.email }}</div></td>
+              <td>
+                <span class="hub-tag" [ngClass]="d.online ? 'tone-success' : 'tone-muted'">{{ d.online ? 'Online' : 'Offline' }}</span>
+                <span *ngIf="!d.isVerified" class="hub-tag tone-warning">Not verified</span>
+                <span *ngIf="d.isBanned" class="hub-tag tone-danger">Blocked</span>
+              </td>
+              <td>
+                <span *ngFor="let v of d.vehicles" class="cc-veh" [title]="vehicleName(v.type) + (v.approved ? '' : ' (to check)')">
+                  <img [src]="vehicleImage(v.type)" (error)="onImgError($event)" alt=""> {{ vehicleName(v.type) }}<i *ngIf="!v.approved" class="bi bi-hourglass-split"></i>
+                </span>
+                <span *ngIf="!d.vehicles.length" class="hub-dim">None</span>
+              </td>
+              <td class="num">{{ d.completedTrips }}</td>
+              <td class="num">{{ d.ratingAvg ? (d.ratingAvg | number:'1.1-1') : '—' }}</td>
+              <td class="num" [class.amt-neg]="d.balance < 0">{{ d.balance | number:'1.2-2' }} {{ d.currency }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div *ngIf="!shownDrivers.length" class="hub-empty"><i class="bi bi-people"></i>No driver here.</div>
+      </div>
+    </div>
+
+    <div *ngIf="openDriver" class="cc-drawer" role="dialog" aria-label="Driver details">
+      <div class="cc-drawer__head">
+        <h5>{{ openDriver.name || 'Driver' }}</h5>
+        <button class="hub-btn hub-btn--icon" (click)="openDriver = null" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <dl class="cc-kv">
+        <dt>Phone</dt><dd>{{ openDriver.phone || '—' }}</dd>
+        <dt>Email</dt><dd>{{ openDriver.email || '—' }}</dd>
+        <dt>Status</dt><dd>{{ openDriver.online ? 'Online' : 'Offline' }} · {{ openDriver.isVerified ? 'Verified' : 'Not verified' }}{{ openDriver.isBanned ? ' · Blocked' : '' }}</dd>
+        <dt>Account</dt><dd>{{ openDriver.accType === 'pro' ? 'Pro' : 'Éco' }}</dd>
+        <dt>Trips</dt><dd>{{ openDriver.completedTrips }} · ★ {{ openDriver.ratingAvg | number:'1.1-1' }}</dd>
+        <dt>Balance</dt><dd>{{ openDriver.balance | number:'1.2-2' }} {{ openDriver.currency }}</dd>
+        <dt>App</dt><dd>{{ openDriver.appVersion || '—' }}</dd>
+        <dt>Joined</dt><dd>{{ ms(openDriver.createdAt) ? (ms(openDriver.createdAt) | date:'mediumDate') : '—' }}</dd>
+      </dl>
+      <h6>Vehicles</h6>
+      <div *ngFor="let v of openDriver.vehicles" class="cc-veh-line">
+        <img [src]="vehicleImage(v.type)" (error)="onImgError($event)" alt="">
+        <div><strong>{{ vehicleName(v.type) }}</strong><div class="hub-dim">{{ v.plate || 'No plate' }}</div></div>
+        <span class="hub-tag" [ngClass]="v.approved ? 'tone-success' : 'tone-warning'">{{ v.approved ? 'Approved' : 'To check' }}</span>
+      </div>
+      <div *ngIf="!openDriver.vehicles.length" class="hub-dim">No vehicle registered.</div>
+    </div>
+  </ng-container>
+
+  <!-- MONEY -->
+  <ng-container *ngIf="page === 'money' && tx && !loading">
+    <div class="hub-kpis">
+      <div *ngFor="let m of moneyRows(tx.totals)" class="hub-kpi">
+        <div class="hub-kpi__label"><i class="bi bi-cash-coin"></i> {{ m.cur }}</div>
+        <div class="hub-kpi__value">{{ m.commission | number:'1.2-2' }}</div>
+        <div class="hub-kpi__sub">commission · {{ m.recharge | number:'1.2-2' }} topped up · {{ m.lines }} lines</div>
+      </div>
+      <div class="hub-kpi" [class.hub-kpi--alert]="tx.pendingTopUps.length > 0">
+        <div class="hub-kpi__label"><i class="bi bi-hourglass-split"></i> Top-ups waiting</div>
+        <div class="hub-kpi__value">{{ tx.pendingTopUps.length }}</div>
+        <div class="hub-kpi__sub">approved by a super admin</div>
+      </div>
+    </div>
+
+    <div *ngIf="tx.pendingTopUps.length" class="hub-card">
+      <div class="hub-card__head"><h5><i class="bi bi-hourglass-split"></i> Top-ups waiting for approval</h5></div>
+      <div class="hub-table-wrap">
+        <table class="hub-table">
+          <thead><tr><th>Driver</th><th>Receipt</th><th>Asked</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let r of tx.pendingTopUps">
+              <td>{{ r.name || r.uid }}</td><td class="hub-mono">{{ r.reference }}</td>
+              <td class="nowrap">{{ ms(r.createdAt) | date:'short' }}</td><td class="num">{{ r.amount | number:'1.2-2' }} {{ r.currency }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="hub-card">
+      <div class="hub-card__head"><h5><i class="bi bi-journal-text"></i> Transactions</h5><span class="hub-dim">latest {{ tx.lines.length }}</span></div>
+      <div class="hub-table-wrap">
+        <table class="hub-table">
+          <thead><tr><th>When</th><th>Driver</th><th>Type</th><th>Reference</th><th class="num">Amount</th><th class="num">Balance after</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let l of tx.lines">
+              <td class="nowrap">{{ ms(l.time) | date:'short' }}</td>
+              <td>{{ l.name || l.uid }}</td>
+              <td><span class="hub-tag" [ngClass]="l.kind === 'commission' ? 'tone-info' : l.kind === 'recharge' ? 'tone-success' : 'tone-muted'">{{ l.kind === 'commission' ? 'Commission' : l.kind === 'recharge' ? 'Top-up' : 'Adjustment' }}</span></td>
+              <td class="hub-mono">{{ l.reference || l.orderId || '—' }}</td>
+              <td class="num" [class.amt-neg]="l.delta < 0" [class.amt-pos]="l.delta > 0">{{ l.delta | number:'1.2-2' }} {{ l.currency }}</td>
+              <td class="num">{{ l.balanceAfter | number:'1.2-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div *ngIf="!tx.lines.length" class="hub-empty"><i class="bi bi-journal"></i>No transaction yet.</div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- MAP -->
+  <ng-container *ngIf="page === 'map'">
+    <div class="cc-map-bar">
+      <span class="hub-chip tone-success"><i class="bi bi-circle-fill"></i> {{ onlinePins }} online</span>
+      <span class="hub-chip tone-muted"><i class="bi bi-circle-fill"></i> {{ pins.length - onlinePins }} seen in the last hour</span>
+      <span class="hub-dim">Refreshes every 30 seconds. Click a dot for the driver.</span>
+    </div>
+    <div class="cc-map" #mapEl></div>
+    <div *ngIf="!loading && !pins.length" class="hub-dim cc-map-empty">No driver of this country has shared a position in the last hour.</div>
+  </ng-container>
+
+  <!-- SERVICES -->
+  <ng-container *ngIf="page === 'services' && !loading">
+    <div class="cc-svcs">
+      <div *ngFor="let k of serviceKeys" class="cc-svc" [class.on]="services[k]">
+        <i class="bi {{ serviceText(k).icon }} cc-svc__icon"></i>
+        <div class="cc-svc__text">
+          <strong>{{ serviceText(k).label }}</strong>
+          <span>{{ serviceText(k).help }}</span>
+        </div>
+        <button type="button" class="cc-switch" role="switch" [attr.aria-checked]="!!services[k]" [disabled]="savingServices"
+                (click)="toggleService(k)" [attr.aria-label]="serviceText(k).label + ' in ' + countryName(country)">
+          <span></span>
+        </button>
+      </div>
+    </div>
+    <p *ngIf="servicesSaved" class="cc-saved"><i class="bi bi-check-circle-fill"></i> {{ servicesSaved }} Customers' apps update within minutes.</p>
+  </ng-container>
+
+  <!-- ASSISTANT -->
+  <ng-container *ngIf="page === 'assistant'">
+    <div class="hub-card cc-chat">
+      <div class="cc-chat__log">
+        <div *ngIf="!chat.length" class="cc-chat__hello">
+          <i class="bi bi-stars"></i>
+          <p>Ask anything about {{ countryName(country) }}: drivers, orders, money. The assistant only sees this country's data.</p>
+          <div class="cc-chat__sugg">
+            <button *ngFor="let s of suggestions" class="hub-btn hub-btn--sm" (click)="question = s; ask()">{{ s }}</button>
+          </div>
+        </div>
+        <div *ngFor="let m of chat" class="cc-msg" [class.me]="m.role === 'admin'">{{ m.text }}</div>
+        <div *ngIf="asking" class="cc-msg"><i class="bi bi-three-dots"></i> Thinking…</div>
+      </div>
+      <form class="cc-chat__form" (ngSubmit)="ask()">
+        <input class="hub-input" name="q" [(ngModel)]="question" placeholder="Ask a question about this country" aria-label="Question" maxlength="2000">
+        <button class="hub-btn hub-btn--primary" type="submit" [disabled]="asking || !question.trim()"><i class="bi bi-send-fill"></i> Ask</button>
+      </form>
+    </div>
+  </ng-container>
+</div>

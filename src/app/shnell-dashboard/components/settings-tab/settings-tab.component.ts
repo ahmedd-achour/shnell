@@ -24,10 +24,11 @@ export const DEFAULT_REACH_TEXT =
 
 type ClientServiceId = 'freight' | 'towing' | 'parcel';
 
+import { MaintenanceCardComponent } from '../maintenance-card/maintenance-card.component';
 @Component({
   selector: 'app-settings-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, MaintenanceCardComponent],
   templateUrl: './settings-tab.component.html',
   styleUrls: ['./settings-tab.component.css']
 })

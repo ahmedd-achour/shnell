@@ -12,6 +12,7 @@
     </div>
     <div class="bz-toolbar__r">
       <button class="bz-btn" (click)="addTrip()" [disabled]="trips.length >= maxTrips"><i class="bi bi-plus-lg"></i> Trajet</button>
+      <button class="bz-btn bz-btn--gold" (click)="bulkOpen = !bulkOpen"><i class="bi bi-file-earmark-spreadsheet"></i> Coller depuis Excel</button>
       <button class="bz-btn" (click)="quoteAll()" [disabled]="!staleCount"><i class="bi bi-calculator"></i> Calculer les prix<span *ngIf="staleCount"> ({{ staleCount }})</span></button>
       <button class="bz-btn" (click)="clearBooked()" *ngIf="trips.length > 1"><i class="bi bi-check2-all"></i> Retirer les réservés</button>
       <button class="bz-btn bz-btn--primary" (click)="bookAll()" [disabled]="!readyTrips.length || booking">
@@ -20,6 +21,22 @@
         {{ booking ? 'Réservation ' + bookProgress : 'Réserver ' + readyTrips.length + ' prêt(s)' }}
         <span *ngIf="readyTrips.length && !booking" class="bz-btn__sub">dès {{ readyTotal | number:'1.0-0' }} {{ readyTrips[0].quote?.currency }}</span>
       </button>
+    </div>
+  </div>
+
+  <div class="bz-card bz-bulk" *ngIf="bulkOpen">
+    <div class="bz-card__h"><i class="bi bi-file-earmark-spreadsheet"></i> Créer jusqu’à {{ maxTrips }} trajets d’un coup</div>
+    <p class="bz-dim">Copiez vos lignes depuis Excel, une ligne par arrêt :
+      <b>référence</b> ⇥ <b>départ</b> ⇥ <b>arrêt</b> ⇥ téléphone du destinataire ⇥ montant à encaisser ⇥ nom.
+      Les lignes avec la même référence forment un trajet à plusieurs arrêts. Shnell calcule chaque prix.</p>
+    <textarea class="bz-input" rows="7" [(ngModel)]="bulkText"
+      placeholder="CMD-1041&#9;Rue de Marseille, Tunis&#9;Ariana&#9;22123456&#9;45&#9;Ahmed&#10;CMD-1041&#9;Rue de Marseille, Tunis&#9;La Soukra&#9;98123456&#9;30&#9;Leila&#10;CMD-1042&#9;Ben Arous&#9;Sousse&#9;55123456&#9;&#9;Karim"></textarea>
+    <div class="bz-bulk__row">
+      <button class="bz-btn bz-btn--primary" (click)="applyBulk()" [disabled]="pasting || !bulkText.trim()">
+        <span *ngIf="pasting" class="spinner-border spinner-border-sm"></span> Créer les trajets
+      </button>
+      <button class="bz-btn" (click)="bulkOpen = false">Fermer</button>
+      <span class="bz-dim"><i class="bi bi-check2"></i> Plusieurs arrêts · <i class="bi bi-check2"></i> Téléphone du destinataire · <i class="bi bi-check2"></i> Montant à encaisser · <i class="bi bi-check2"></i> Votre référence</span>
     </div>
   </div>
 
@@ -46,7 +63,7 @@
     <!-- One trip, one page -->
     <section class="bz-trip" *ngIf="active as t">
       <div class="bz-trip__head">
-        <input class="bz-title" [(ngModel)]="t.title" (ngModelChange)="biz.save()" [disabled]="t.status === 'booked'" aria-label="Nom du trajet">
+        <input class="bz-title" [(ngModel)]="t.title" (ngModelChange)="biz.save()" [disabled]="t.status === 'booked'" aria-label="Votre référence (ex. CMD-1041)" placeholder="Votre référence (ex. CMD-1041)" maxlength="60">
         <div class="bz-trip__actions">
           <button class="bz-btn bz-btn--sm" (click)="addTrip(t)" title="Dupliquer"><i class="bi bi-copy"></i> Dupliquer</button>
           <button class="bz-btn bz-btn--sm bz-btn--danger" (click)="removeTrip(t)" title="Supprimer"><i class="bi bi-trash3"></i></button>
@@ -194,7 +211,7 @@
               <i class="bi bi-send-fill"></i> {{ t.driverId ? 'Envoyer à ' + t.driverName : 'Réserver ce trajet' }}
             </button>
             <div class="bz-returns" *ngIf="t.status !== 'booked' && !t.driverId && returnsFor(t).length" style="flex-basis:100%">
-              <div class="bz-dim"><i class="bi bi-arrow-return-left"></i> Trajets retour sur votre route, moitié prix :</div>
+              <div class="bz-dim"><i class="bi bi-arrow-return-left"></i> Trajets retour sur votre route, au prix de la place occupée :</div>
               <div class="bz-return" *ngFor="let d of returnsFor(t)">
                 <img [src]="img(d.vehicleType)" alt="" (error)="$any($event.target).src = 'assets/trucks/medium.png'">
                 <div class="bz-flex">

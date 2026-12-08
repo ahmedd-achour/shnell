@@ -1,0 +1,48 @@
+<div class="ar">
+  <div class="ar-card">
+    <div class="ar-brand"><span>SHNELL</span> Country admin</div>
+    <h1>Manage Shnell in your country</h1>
+    <p class="ar-lead">Country admins follow their country's drivers, orders and money, watch the live map and choose which services are open. A Shnell super admin reviews every request.</p>
+
+    <div *ngIf="loading" class="ar-dim">Loading…</div>
+
+    <ng-container *ngIf="!loading && !signedIn">
+      <p>Sign in first with the email and password you will use as admin.</p>
+      <a class="ar-btn" [routerLink]="['/sign-in']" [queryParams]="{ next: '/admin-request' }">Sign in</a>
+    </ng-container>
+
+    <ng-container *ngIf="!loading && signedIn">
+      <div *ngIf="status === 'pending'" class="ar-state ar-state--wait">
+        <i class="bi bi-hourglass-split"></i>
+        <div><strong>Request sent for {{ flag(askedCountry) }} {{ countryName(askedCountry) }}.</strong><br>A super admin will review it. Come back to this page or sign in again once approved.</div>
+      </div>
+      <div *ngIf="status === 'banned'" class="ar-state ar-state--bad">
+        <i class="bi bi-slash-circle"></i><div>This account may not ask for admin access.</div>
+      </div>
+      <div *ngIf="status === 'rejected' || status === 'revoked'" class="ar-state">
+        <i class="bi bi-info-circle"></i><div>Your last request was {{ status === 'rejected' ? 'not accepted' : 'ended' }}. You can ask again.</div>
+      </div>
+
+      <form *ngIf="status !== 'pending' && status !== 'banned'" (ngSubmit)="send()" class="ar-form">
+        <label>Country you want to manage
+          <select name="country" [(ngModel)]="form.country" required>
+            <option *ngFor="let c of countries" [value]="c.code">{{ c.name }}</option>
+          </select>
+        </label>
+        <label>Full name
+          <input name="name" [(ngModel)]="form.name" required maxlength="80" autocomplete="name">
+        </label>
+        <label>Phone (optional)
+          <input name="phone" [(ngModel)]="form.phone" maxlength="30" autocomplete="tel" inputmode="tel">
+        </label>
+        <label>Why you? (optional)
+          <textarea name="note" [(ngModel)]="form.note" maxlength="500" rows="3" placeholder="Your experience, your city, how you know Shnell…"></textarea>
+        </label>
+        <div *ngIf="error" class="ar-err" role="alert">{{ error }}</div>
+        <button class="ar-btn" type="submit" [disabled]="sending">{{ sending ? 'Sending…' : 'Send my request' }}</button>
+      </form>
+
+      <p class="ar-dim ar-acc">Signed in as {{ email }} · <button type="button" class="ar-link" (click)="switchAccount()">use another account</button></p>
+    </ng-container>
+  </div>
+</div>

@@ -73,6 +73,9 @@ const routes: Routes = [
     { path: 'about', component: AboutComponent },
     { path: 'service', component: ServiceComponent },
     { path: 'contact', component: ContactComponent },
+    // Book a truck without the app (WhatsApp code at the last step).
+    { path: 'reserver', loadComponent: () => import('./components/book/book.component').then((m) => m.BookComponent) },
+    { path: 'book', redirectTo: 'reserver' },
     { path: 'sign-in', component: SignInComponent },
     { path: 'blog', component: BlogComponent },
     { path: 'privacy-policy', component: PrivacyPolicyComponent },

@@ -39,7 +39,7 @@ async function roadMatrix(pts: LatLng[]): Promise<number[][]> {
  * Driving route through the points in this order: Mapbox Directions (25
  * points per request, chained), else OSRM in one request. null if both fail.
  */
-async function roadRoute(pts: LatLng[]): Promise<{ km: number; line: number[][] } | null> {
+export async function roadRoute(pts: LatLng[]): Promise<{ km: number; line: number[][] } | null> {
   const coords = (list: LatLng[]) => list.map(([lat, lng]) => `${lng.toFixed(6)},${lat.toFixed(6)}`).join(';');
   const fetchRoute = async (url: string) => {
     const res = await fetch(url, { signal: AbortSignal.timeout(ROUTER_TIMEOUT_MS) });

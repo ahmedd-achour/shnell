@@ -6,6 +6,7 @@ import { Auth, onAuthStateChanged, signInWithCustomToken, signOut } from '@angul
 import { Firestore, collection, doc, getDoc } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import mapboxgl from 'mapbox-gl';
+import { parsePhoneNumberFromString } from 'libphonenumber-js/mobile';
 import {
   GeoHit, MAPBOX_STYLE_STREET, MAPBOX_TOKEN, TN_CENTER_LNGLAT, makePinEl, mapboxForwardGeocode, mapboxReverseGeocode,
 } from '../../shared/mapbox';
@@ -415,9 +416,14 @@ export class BookComponent implements OnInit, AfterViewInit, OnDestroy {
   async sendCode(): Promise<void> {
     if (this.sending || this.resendIn > 0) return;
     if (this.name.trim().length < 2) { toastError(this.t('t_name'), this.t('t_name_sub')); return; }
+    // "+352 621 123 456", "+33 06 12…" (the 0 is dropped): checked per
+    // country before any code is asked; no "+" means a Tunisian number.
+    const parsed = parsePhoneNumberFromString(this.phone, 'TN');
+    if (!parsed || !parsed.isValid()) { toastError(this.t('t_code_not_sent'), this.t('e_invalid_phone')); return; }
+    this.phone = parsed.formatInternational();
     this.sending = true;
     try {
-      const r = await httpsCallable<any, any>(this.fns, 'webPhoneOtp')({ phone: this.phone });
+      const r = await httpsCallable<any, any>(this.fns, 'webPhoneOtp')({ phone: parsed.number });
       this.phone = String(r.data?.phone || this.phone);
       this.codeSent = true;
       this.code = '';

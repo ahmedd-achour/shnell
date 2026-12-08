@@ -92,6 +92,7 @@ const fr: Dict = {
   t_cancel_btn: 'Annuler la réservation', t_keep: 'Garder', t_canceled: 'Réservation annulée', t_trip_canceled: 'Trajet annulé',
   t_action_failed: 'Action impossible', t_share_failed: 'Demande non envoyée',
   dateAt: 'dd/MM à HH:mm',
+  t_link_expired: 'Lien expiré', t_link_expired_sub: 'Réservez à nouveau ou vérifiez votre numéro pour voir vos trajets.',
 };
 
 const en: Dict = {
@@ -175,6 +176,7 @@ const en: Dict = {
   t_cancel_btn: 'Cancel the booking', t_keep: 'Keep', t_canceled: 'Booking canceled', t_trip_canceled: 'Trip canceled',
   t_action_failed: 'Action failed', t_share_failed: 'Request not sent',
   dateAt: 'dd/MM \'at\' HH:mm',
+  t_link_expired: 'Link expired', t_link_expired_sub: 'Book again or verify your number to see your trips.',
 };
 
 const ar: Dict = {
@@ -258,6 +260,7 @@ const ar: Dict = {
   t_cancel_btn: 'ألغِ الحجز', t_keep: 'احتفظ', t_canceled: 'أُلغي الحجز', t_trip_canceled: 'أُلغيت الرحلة',
   t_action_failed: 'تعذّر الإجراء', t_share_failed: 'لم يُرسل الطلب',
   dateAt: 'dd/MM HH:mm',
+  t_link_expired: 'انتهت صلاحية الرابط', t_link_expired_sub: 'احجز من جديد أو وثّق رقمك لرؤية رحلاتك.',
 };
 
 export const TEXTS: Record<Lang, Dict> = { fr, en, ar };

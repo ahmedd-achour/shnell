@@ -169,6 +169,24 @@ export class BookComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     this.unsubAuth = onAuthStateChanged(this.auth, (u) => this.zone.run(() => this.onUser(u)));
     this.tick = setInterval(() => (this.now = Date.now()), 1000);
+    this.resumeFromLink();
+  }
+
+  /**
+   * …/reserver?k=… — the personal link in the customer's WhatsApp updates:
+   * signs this browser in as them and opens their bookings, on any phone.
+   */
+  private async resumeFromLink(): Promise<void> {
+    const k = new URLSearchParams(location.search).get('k');
+    if (!k) return;
+    history.replaceState(null, '', location.pathname);
+    try {
+      const r = await httpsCallable<any, { token: string }>(this.fns, 'webResume')({ k });
+      await signInWithCustomToken(this.auth, r.data.token);
+      this.zone.run(() => (this.step = 'track'));
+    } catch (e: any) {
+      toastError(this.t('t_link_expired'), this.t('t_link_expired_sub'));
+    }
   }
 
   ngAfterViewInit(): void { this.initMap(); }
@@ -419,7 +437,7 @@ export class BookComponent implements OnInit, AfterViewInit, OnDestroy {
     // "+352 621 123 456", "+33 06 12…" (the 0 is dropped): checked per
     // country before any code is asked; no "+" means a Tunisian number.
     const parsed = parsePhoneNumberFromString(this.phone, 'TN');
-    if (!parsed || !parsed.isValid()) { toastError(this.t('t_code_not_sent'), this.t('e_invalid_phone')); return; }
+    if (!parsed || !(parsed.isValid() || parsed.isPossible())) { toastError(this.t('t_code_not_sent'), this.t('e_invalid_phone')); return; }
     this.phone = parsed.formatInternational();
     this.sending = true;
     try {

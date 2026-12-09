@@ -54,7 +54,8 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let u of filteredUsers">
+            <ng-container *ngFor="let u of filteredUsers">
+            <tr [class.user-row--open]="expandedId === idOf(u)">
               <td class="ps-4">
                 <div class="d-flex align-items-center cursor-pointer" (click)="openUserDetails(u)">
                   <div class="avatar-circle me-3 fw-bold" [ngClass]="u.role === 'driver' ? 'avatar-driver' : 'avatar-client'">
@@ -112,7 +113,11 @@
               </td>
               <td class="text-end pe-4">
                 <div class="d-flex justify-content-end gap-1">
-                  <button class="btn btn-sm btn-icon-soft" (click)="openUserDetails(u)" title="Inspect Profile Dossier">
+                  <button class="btn btn-sm rounded-pill px-3 fs-8" [ngClass]="expandedId === idOf(u) ? 'btn-primary' : 'btn-outline-secondary'"
+                    (click)="toggleDetails(u)" [attr.aria-expanded]="expandedId === idOf(u)" title="Personal details and vehicles">
+                    <i class="bi me-1" [ngClass]="expandedId === idOf(u) ? 'bi-chevron-up' : 'bi-person-vcard'"></i> Details
+                  </button>
+                  <button class="btn btn-sm btn-icon-soft" (click)="openUserDetails(u)" title="Open Account 360">
                     <i class="bi bi-eye"></i>
                   </button>
                   <button class="btn btn-sm btn-saas-primary rounded-pill px-3 fs-8" (click)="onSendNotify(u)">
@@ -121,6 +126,92 @@
                 </div>
               </td>
             </tr>
+
+            <!-- Details: personal data, identity papers and vehicles, right in the table -->
+            <tr *ngIf="expandedId === idOf(u)" class="user-detail-row">
+              <td colspan="6" class="p-0">
+                <div class="user-detail">
+                  <!-- Personal details + rename -->
+                  <section class="ud-card">
+                    <h6><i class="bi bi-person-lines-fill me-2"></i>Personal details</h6>
+                    <div class="ud-name">
+                      <ng-container *ngIf="editingNameId !== idOf(u); else renameForm">
+                        <span class="ud-name__text">{{ u.name || 'Unnamed user' }}</span>
+                        <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 fs-8" (click)="startRename(u)" title="Rename">
+                          <i class="bi bi-pencil me-1"></i>Rename
+                        </button>
+                      </ng-container>
+                      <ng-template #renameForm>
+                        <form class="d-flex gap-2 w-100" (ngSubmit)="saveRename(u)">
+                          <input class="form-control form-control-sm" name="nameDraft" [(ngModel)]="nameDraft" maxlength="80"
+                            aria-label="New name" [disabled]="savingName" autofocus (keydown.escape)="cancelRename()" />
+                          <button type="submit" class="btn btn-sm btn-success" [disabled]="savingName || nameDraft.trim().length < 2">
+                            <span *ngIf="savingName" class="spinner-border spinner-border-sm"></span>
+                            <span *ngIf="!savingName">Save</span>
+                          </button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelRename()" [disabled]="savingName">Cancel</button>
+                        </form>
+                      </ng-template>
+                    </div>
+                    <dl class="ud-fields">
+                      <ng-container *ngFor="let r of profileRows(u)">
+                        <dt>{{ r.label }}</dt><dd>{{ r.value }}</dd>
+                      </ng-container>
+                      <dt>Account ID</dt><dd class="font-monospace">{{ idOf(u) }}</dd>
+                    </dl>
+                  </section>
+
+                  <ng-container *ngIf="detail(u) as d">
+                    <section class="ud-card" *ngIf="d.loading">
+                      <div class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading documents and vehicles…</div>
+                    </section>
+
+                    <!-- Identity (drivers) -->
+                    <section class="ud-card" *ngIf="!d.loading && (u.role === 'driver' || d.driverFile)">
+                      <h6><i class="bi bi-person-vcard me-2"></i>Identity <span class="status-pill fs-8 ms-2" [ngClass]="d.driverFile?.isVerified ? 'success' : 'warning'">{{ identityStatus(d) }}</span></h6>
+                      <dl class="ud-fields" *ngIf="idFields(d).length">
+                        <ng-container *ngFor="let r of idFields(d)"><dt>{{ r.label }}</dt><dd>{{ r.value }}</dd></ng-container>
+                      </dl>
+                      <div class="ud-links" *ngIf="idDocs(d).length; else noDocs">
+                        <a *ngFor="let f of idDocs(d)" [href]="f.url" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-pill fs-8">
+                          <i class="bi bi-file-earmark-image me-1"></i>{{ f.label }}
+                        </a>
+                      </div>
+                      <ng-template #noDocs><div class="text-muted fs-8">No identity document uploaded.</div></ng-template>
+                    </section>
+
+                    <!-- Vehicles -->
+                    <section class="ud-card ud-card--wide" *ngIf="!d.loading && (u.role === 'driver' || d.vehicles.length)">
+                      <h6><i class="bi bi-truck me-2"></i>Vehicles <span class="text-muted fs-8 ms-1">{{ d.vehicles.length }}</span></h6>
+                      <div *ngIf="!d.vehicles.length" class="text-muted fs-8">No vehicle registered.</div>
+                      <div class="ud-vehicles">
+                        <article *ngFor="let v of d.vehicles" class="ud-vehicle">
+                          <img [src]="v.vehicleAssetUrl || vehicleImage(v.type)" (error)="onImgError($event)" [alt]="vehicleName(v.type)" loading="lazy" />
+                          <div class="ud-vehicle__body">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                              <strong>{{ vehicleName(v.type) }}</strong>
+                              <span class="status-pill fs-8" [ngClass]="vehicleStatus(v).tone">{{ vehicleStatus(v).label }}</span>
+                            </div>
+                            <dl class="ud-fields ud-fields--tight">
+                              <ng-container *ngFor="let r of vehicleFields(v, d)"><dt>{{ r.label }}</dt><dd>{{ r.value }}</dd></ng-container>
+                            </dl>
+                            <div class="ud-links">
+                              <a *ngFor="let f of vehiclePapers(v, d)" [href]="f.url" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-pill fs-8">
+                                <i class="bi bi-file-earmark-text me-1"></i>{{ f.label }}
+                              </a>
+                              <a *ngFor="let p of vehiclePhotos(v); let i = index" [href]="p" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-pill fs-8">
+                                <i class="bi bi-image me-1"></i>Photo {{ i + 1 }}
+                              </a>
+                            </div>
+                          </div>
+                        </article>
+                      </div>
+                    </section>
+                  </ng-container>
+                </div>
+              </td>
+            </tr>
+            </ng-container>
             <tr *ngIf="filteredUsers.length === 0">
               <td colspan="6" class="text-center py-5 text-muted">
                 <i class="bi bi-search display-5 d-block mb-2 text-muted"></i>

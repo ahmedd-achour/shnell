@@ -39,3 +39,46 @@
 .btn-ghost:hover {
   color: var(--color-text-main);
 }
+
+/* Details row: personal data, identity and vehicles inside the table. */
+.user-row--open > td { border-bottom-color: transparent; }
+.user-detail-row > td { background: var(--color-surface-subtle, rgba(0, 0, 0, 0.03)); }
+.user-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  padding: 14px 16px 18px;
+}
+.ud-card {
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border-subtle, rgba(0, 0, 0, 0.08));
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.ud-card--wide { grid-column: 1 / -1; }
+.ud-card h6 { font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; }
+.ud-name { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ud-name__text { font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; }
+.ud-fields {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.82rem;
+}
+.ud-fields dt { color: var(--color-text-muted, #6b7280); font-weight: 500; }
+.ud-fields dd { margin: 0; overflow-wrap: anywhere; }
+.ud-fields--tight { margin-top: 6px; font-size: 0.78rem; }
+.ud-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ud-vehicles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.ud-vehicle {
+  display: flex;
+  gap: 12px;
+  border: 1px solid var(--color-border-subtle, rgba(0, 0, 0, 0.08));
+  border-radius: 10px;
+  padding: 10px;
+  min-width: 0;
+}
+.ud-vehicle img { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; flex: none; background: rgba(0, 0, 0, 0.04); }
+.ud-vehicle__body { min-width: 0; flex: 1; }

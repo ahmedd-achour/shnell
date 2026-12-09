@@ -22,7 +22,14 @@ export interface MoneyRow { commission: number; recharge: number; adjustment: nu
 export interface RegionOverview {
   country: string; currency: string;
   drivers: { total: number; verified: number; online: number; banned: number; vehiclesToCheck: number; byVehicle: Record<string, number> };
-  orders: { total: number; accepted: number; canceled: number; waiting: number; gmv: number; byVehicle: Record<string, number>; perDay: Record<string, number> };
+  orders: {
+    total: number; accepted: number; canceled: number; waiting: number;
+    /** Deals of those orders: delivered, on the way, canceled. */
+    trips?: { completed: number; inProgress: number; canceled: number };
+    /** Value of the delivered trips at the billed price, per currency (never summed across currencies). */
+    gmvByCurrency?: Record<string, number>;
+    gmv: number; byVehicle: Record<string, number>; perDay: Record<string, number>;
+  };
   money: Record<string, MoneyRow>;
   services: Record<string, boolean>;
 }

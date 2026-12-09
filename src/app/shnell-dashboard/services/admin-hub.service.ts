@@ -185,7 +185,7 @@ export class AdminHubService {
 
   /* ------------------------------ audited server actions ------------------------------ */
 
-  updateAccount = this.call<{ userId: string; isBanned?: boolean; accType?: string; isVerified?: boolean; business?: boolean; bizTier?: 'free' | 'pro' | 'elite'; note?: string },
+  updateAccount = this.call<{ userId: string; name?: string; isBanned?: boolean; accType?: string; isVerified?: boolean; business?: boolean; bizTier?: 'free' | 'pro' | 'elite'; note?: string },
     { success: boolean; changed: string[] }>('adminUpdateAccount');
 
   reviewVehicle = this.call<{ vehicleId: string; approve?: boolean; type?: string; remove?: boolean }>('adminReviewVehicle');

@@ -143,6 +143,15 @@ export class CountryConsoleComponent implements OnInit, OnDestroy {
     return list;
   }
 
+  /** Delivered-trip value per currency, the country's own currency first. */
+  get gmvRows(): { cur: string; amount: number }[] {
+    const o = this.overview;
+    if (!o) return [];
+    const by = o.orders.gmvByCurrency || (o.orders.gmv ? { [o.currency]: o.orders.gmv } : {});
+    return Object.entries(by).map(([cur, amount]) => ({ cur, amount }))
+      .sort((a, b) => Number(b.cur === o.currency) - Number(a.cur === o.currency) || b.amount - a.amount);
+  }
+
   moneyRows(rec: Record<string, any> | undefined) { return Object.entries(rec || {}).map(([cur, r]) => ({ cur, ...r })); }
 
   /* ---------------- drivers ---------------- */

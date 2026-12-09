@@ -111,13 +111,13 @@ export const AUDIT_META: Record<string, { label: string; icon: string; tone: str
   recharge_approved:   { label: 'Recharge approved',      icon: 'bi-check2-circle',      tone: 'success', group: 'money' },
   recharge_rejected:   { label: 'Recharge rejected',      icon: 'bi-x-circle',           tone: 'danger',  group: 'money' },
   recharge_failed:     { label: 'Recharge failed',        icon: 'bi-exclamation-octagon', tone: 'danger', group: 'money' },
-  signup_gift_dropped: { label: 'Sign-up gift not carried', icon: 'bi-gift',             tone: 'info',    group: 'money' },
-  signup_gift_revoked: { label: 'Sign-up gift removed',   icon: 'bi-gift',               tone: 'warning', group: 'money' },
+  wallet_reset:        { label: 'Wallet reset to 0',      icon: 'bi-arrow-counterclockwise', tone: 'warning', group: 'money' },
   ban_user:            { label: 'Account banned',         icon: 'bi-slash-circle',       tone: 'danger',  group: 'account' },
   unban_user:          { label: 'Account unbanned',       icon: 'bi-unlock',             tone: 'success', group: 'account' },
   verify_driver:       { label: 'Driver verified',        icon: 'bi-patch-check',        tone: 'success', group: 'account' },
   unverify_driver:     { label: 'Verification revoked',   icon: 'bi-patch-exclamation',  tone: 'warning', group: 'account' },
   update_account:      { label: 'Account updated',        icon: 'bi-person-gear',        tone: 'info',    group: 'account' },
+  rename_user:         { label: 'Account renamed',        icon: 'bi-pencil-square',      tone: 'info',    group: 'account' },
   issue_api_key:       { label: 'API key issued',         icon: 'bi-key',                tone: 'info',    group: 'account' },
   reset_password:      { label: 'Password reset',         icon: 'bi-shield-lock',        tone: 'warning', group: 'account' },
   approve_vehicle:     { label: 'Vehicle approved',       icon: 'bi-truck',              tone: 'success', group: 'fleet' },
@@ -155,9 +155,10 @@ export function describeAudit(a: AuditRow, name: (uid: string) => string): strin
     case 'recharge_failed':
       return `${money(d.amount, d.currencyCode)} for ${who} · receipt ${d.reference} · requested by ${name(d.requestedBy)}` +
         (d.error ? ` · ${d.error}` : '');
-    case 'signup_gift_dropped':
-    case 'signup_gift_revoked':
-      return `${who}: the old ${Math.abs(d.amount || 10)} ${d.currencyCode || 'TND'} sign-up gift — account starts at 0`;
+    case 'wallet_reset':
+      return `${who}: wallet reset to 0 at launch (was ${Object.entries(d.before || {}).map(([c, v]) => `${Number(v).toFixed(2)} ${c}`).join(', ') || '0'})`;
+    case 'rename_user':
+      return `${who}: name “${d.changes?.name?.from ?? ''}” → “${d.changes?.name?.to ?? ''}”`;
     case 'assign_order':
     case 'reassign_order':
       return `Order ${short(d.orderId)} → ${name(d.driverId)}` + (d.previousDriver ? ` (was ${name(d.previousDriver)})` : '');

@@ -42,9 +42,19 @@
         <div class="hub-kpi__sub">{{ overview.orders.accepted }} taken · {{ overview.orders.canceled }} canceled · {{ overview.orders.waiting }} without driver</div>
       </div>
       <div class="hub-kpi">
+        <div class="hub-kpi__label"><i class="bi bi-flag-fill"></i> Trips delivered · 30 days</div>
+        <div class="hub-kpi__value">{{ overview.orders.trips?.completed ?? 0 }}</div>
+        <div class="hub-kpi__sub">{{ overview.orders.trips?.inProgress ?? 0 }} on the way · {{ overview.orders.trips?.canceled ?? 0 }} canceled after a driver took them</div>
+      </div>
+      <div class="hub-kpi">
         <div class="hub-kpi__label"><i class="bi bi-cash-stack"></i> Trip value · 30 days</div>
-        <div class="hub-kpi__value">{{ overview.orders.gmv | number:'1.0-2' }} <small>{{ overview.currency }}</small></div>
-        <div class="hub-kpi__sub">orders a driver took</div>
+        <ng-container *ngIf="gmvRows.length; else noGmv">
+          <div *ngFor="let g of gmvRows; let first = first" [class.hub-kpi__value]="first" [class.hub-kpi__sub]="!first">
+            {{ g.amount | number:'1.0-2' }} <small>{{ g.cur }}</small>
+          </div>
+        </ng-container>
+        <ng-template #noGmv><div class="hub-kpi__value">0 <small>{{ overview.currency }}</small></div></ng-template>
+        <div class="hub-kpi__sub">delivered trips, at the price billed</div>
       </div>
       <div class="hub-kpi" [class.hub-kpi--alert]="overview.drivers.vehiclesToCheck > 0">
         <div class="hub-kpi__label"><i class="bi bi-truck"></i> Vehicles to check</div>
